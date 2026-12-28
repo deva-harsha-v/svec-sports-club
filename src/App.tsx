@@ -67,6 +67,8 @@ const ScrollToTop: React.FC = () => {
 // Public Student / Campus Layout
 const PublicLayout: React.FC = () => {
   const [activeMatchModalId, setActiveMatchModalId] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const isHome = pathname === '/';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#070A0F] text-[#F5F7FA]">
@@ -76,7 +78,7 @@ const PublicLayout: React.FC = () => {
       <Navbar />
 
       {/* Routes Viewport */}
-      <main className="flex-grow pt-2">
+      <main className={`flex-grow ${isHome ? 'pt-0' : 'pt-20 sm:pt-24'}`}>
         <ErrorBoundary fallbackTitle="Unable to display this page">
           <Suspense fallback={<RouteFallback />}>
             <Routes>

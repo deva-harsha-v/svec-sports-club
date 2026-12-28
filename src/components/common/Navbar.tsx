@@ -111,8 +111,8 @@ export const Navbar: React.FC = () => {
   const studentRollNo = currentUser?.student_id || currentUser?.normalized_roll_no;
 
   return (
-    <header className="sticky top-2 sm:top-3 z-50 px-3 sm:px-6 max-w-7xl mx-auto w-full transition-all duration-200">
-      <nav className={`backdrop-blur-xl rounded-2xl shadow-2xl px-3 sm:px-5 py-1.5 sm:py-2 transition-colors duration-200 ${
+    <header className="fixed top-2 sm:top-3 inset-x-0 z-50 px-3 sm:px-6 max-w-7xl mx-auto w-full pointer-events-none transition-all duration-200">
+      <nav className={`pointer-events-auto backdrop-blur-xl rounded-2xl shadow-2xl px-3 sm:px-5 py-1.5 sm:py-2 transition-colors duration-200 ${
         isLight
           ? 'bg-white/95 border border-[#E2E8F0] shadow-slate-200/50'
           : 'bg-[#070A0F]/90 border border-[#1E293B]/80'
@@ -335,13 +335,16 @@ export const Navbar: React.FC = () => {
 
             {/* If Public Visitor / Not Logged In */}
             {!currentUser && role === 'public' && (
-              <Link
-                to="/login"
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#B8FF3D] text-[#070A0F] font-heading font-bold text-[11px] uppercase tracking-wider hover:lime-glow transition-all cursor-pointer shadow-md shadow-[#B8FF3D]/20"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Sign In</span>
-              </Link>
+              <div className="flex items-center gap-2.5">
+                <ThemeToggle />
+                <Link
+                  to="/login"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#B8FF3D] text-[#070A0F] font-heading font-bold text-[11px] uppercase tracking-wider hover:lime-glow transition-all cursor-pointer shadow-md shadow-[#B8FF3D]/20"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign In</span>
+                </Link>
+              </div>
             )}
 
           </div>

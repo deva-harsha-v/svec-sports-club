@@ -35,7 +35,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const current = taglines[index];
 
   return (
-    <div className={`relative min-h-[calc(100svh-5rem)] sm:min-h-[82vh] lg:min-h-[88vh] flex items-center justify-center overflow-hidden transition-colors duration-200 ${
+    <div className={`relative min-h-[100svh] sm:min-h-[88vh] lg:min-h-[92vh] flex items-center justify-center overflow-hidden transition-colors duration-200 ${
       isLight ? 'bg-[#F8FAFC] border-b border-[#E2E8F0]' : 'bg-[#070A0F] border-b border-[#1E293B]'
     }`}>
       
@@ -77,7 +77,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       />
 
       {/* Main Content */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:py-16 w-full">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 sm:pt-28 sm:pb-16 w-full">
 
         {/* Rotating Headline */}
         <div className="min-h-[84px] sm:h-[180px] lg:h-[220px] flex items-center">
