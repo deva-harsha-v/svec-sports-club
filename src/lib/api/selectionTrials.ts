@@ -158,7 +158,7 @@ export const selectionTrialsApi = {
       .from('selection_registrations')
       .select(`
         *,
-        trial:selection_trials(id, title, results_published, circular_no, venue_name, sport_id, sports(name)),
+        trial:selection_trials(id, title, results_published, circular_ref, venue_name, sport_id, sports(name)),
         session:selection_trial_sessions(id, session_title, start_time, end_time)
       `);
 
@@ -177,7 +177,7 @@ export const selectionTrialsApi = {
       ...r,
       trial_title: r.trial?.title,
       sport_name: r.trial?.sports?.name,
-      circular_no: r.trial?.circular_no,
+      circular_no: r.trial?.circular_ref,
       session_title: r.session?.session_title,
       start_time: r.session?.start_time,
       end_time: r.session?.end_time,
