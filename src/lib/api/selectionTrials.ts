@@ -158,8 +158,8 @@ export const selectionTrialsApi = {
       .from('selection_registrations')
       .select(`
         *,
-        trial:selection_trials(id, title, results_published, circular_no, sport_id, sports(name)),
-        session:selection_trial_sessions(id, session_title, start_time, end_time, venues(name))
+        trial:selection_trials(id, title, results_published, circular_no, venue_name, sport_id, sports(name)),
+        session:selection_trial_sessions(id, session_title, start_time, end_time)
       `);
 
     if (user) {
@@ -181,7 +181,7 @@ export const selectionTrialsApi = {
       session_title: r.session?.session_title,
       start_time: r.session?.start_time,
       end_time: r.session?.end_time,
-      venue_name: r.session?.venues?.name,
+      venue_name: r.trial?.venue_name,
       results_published: !!r.trial?.results_published,
       // If results not published yet, mask evaluation status
       evaluation_status: r.trial?.results_published ? r.evaluation_status : 'pending',

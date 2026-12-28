@@ -12,13 +12,13 @@ export const registrationsApi = {
   async getAll(tournamentId?: string): Promise<Registration[]> {
     let query = supabase
       .from('registrations')
-      .select('*, tournaments(title, sports(name)), profiles(full_name), tournament_teams(name)');
+      .select('*, tournaments(title, sports(name)), profiles!profile_id(full_name), tournament_teams(name)');
     
     if (tournamentId) {
       query = query.eq('tournament_id', tournamentId);
     }
 
-    const { data, error } = await query.order('created_at', { ascending: false });
+    const { data, error } = await query.order('registered_at', { ascending: false });
     if (error) {
       console.warn('registrationsApi.getAll:', error.message);
       return [];
@@ -39,7 +39,7 @@ export const registrationsApi = {
 
     const { data, error } = await supabase
       .from('registrations')
-      .select('*, tournaments(id, title, status, start_date, sports(name), venues(name)), profiles(full_name), tournament_teams(name, status)')
+      .select('*, tournaments(id, title, status, start_date, sports(name), venues(name)), profiles!profile_id(full_name), tournament_teams(name, status)')
       .eq('profile_id', user.id)
       .order('registered_at', { ascending: false });
 
@@ -88,7 +88,7 @@ export const registrationsApi = {
   async checkInQr(token: string): Promise<{ success: boolean; message: string; registration?: Registration }> {
     const { data, error } = await supabase
       .from('registrations')
-      .select('*, tournaments(title), profiles(full_name)')
+      .select('*, tournaments(title), profiles!profile_id(full_name)')
       .eq('qr_code_token', token)
       .maybeSingle();
 
