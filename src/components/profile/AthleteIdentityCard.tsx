@@ -113,7 +113,8 @@ export const AthleteIdentityCard: React.FC = () => {
     notifications, 
     unreadCount, 
     markAsRead, 
-    markAllAsRead, 
+    markAllAsRead,
+    clearAll: clearAllNotifications,
     isLoading: loadingNotifs, 
     isError: errorNotifs, 
     refetch: refetchNotifs 
@@ -248,18 +249,18 @@ export const AthleteIdentityCard: React.FC = () => {
       title: 'OVERVIEW',
       items: [
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'sports', label: 'My Sports', icon: Activity, count: sports.length },
-        { id: 'applications', label: 'My Applications', icon: FileCheck, count: trialPasses.length + tournamentRegs.length },
-        { id: 'results', label: 'My Results', icon: Award, count: results.length },
-        { id: 'certificates', label: 'Certificates', icon: Trophy, count: certificates.length },
+        { id: 'sports', label: 'My Sports', icon: Activity, count: sports.length > 0 ? sports.length : undefined },
+        { id: 'applications', label: 'My Applications', icon: FileCheck, count: (trialPasses.length + tournamentRegs.length) > 0 ? (trialPasses.length + tournamentRegs.length) : undefined },
+        { id: 'results', label: 'My Results', icon: Award, count: results.length > 0 ? results.length : undefined },
+        { id: 'certificates', label: 'Certificates', icon: Trophy, count: certificates.length > 0 ? certificates.length : undefined },
       ]
     },
     {
       title: 'PARTICIPATION',
       items: [
         { id: 'trials_browse', label: 'Selection Trials', icon: Clock },
-        { id: 'trials', label: 'Trial Passes', icon: Ticket, count: trialPasses.length },
-        { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournamentRegs.length },
+        { id: 'trials', label: 'Trial Passes', icon: Ticket, count: trialPasses.length > 0 ? trialPasses.length : undefined },
+        { id: 'tournaments', label: 'Tournaments', icon: Trophy, count: tournamentRegs.length > 0 ? tournamentRegs.length : undefined },
         { id: 'events', label: 'Events', icon: Calendar },
         { id: 'leaderboard', label: 'Rankings', icon: TrendingUp },
       ]
@@ -383,151 +384,242 @@ export const AthleteIdentityCard: React.FC = () => {
   }, [results]);
 
   return (
-    <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
-      
-      {/* Mobile Horizontal Section Tabs */}
-      <div className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        {navSections.flatMap((section) => section.items).map((item) => {
-          const isActive = activeTab === item.id;
-          return (
+    <div className={`min-h-screen flex transition-colors ${
+      isLight ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#070A0F] text-[#F5F7FA]'
+    }`}>
+      {/* Mobile Sidebar Backdrop */}
+      {mobileSidePanelOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileSidePanelOpen(false)}
+        />
+      )}
+
+      {/* ========================================================= */}
+      {/* LEFT SIDEBAR: DEDICATED STUDENT PORTAL NAVIGATION         */}
+      {/* ========================================================= */}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 flex flex-col border-r transition-transform duration-200 lg:static lg:translate-x-0 shrink-0 ${
+        mobileSidePanelOpen ? 'translate-x-0' : '-translate-x-full'
+      } ${
+        isLight ? 'bg-white border-slate-200' : 'bg-[#0A0E17] border-[#1E293B]'
+      }`}>
+        {/* Brand Header */}
+        <div className={`h-16 px-4 flex items-center justify-between border-b shrink-0 ${
+          isLight ? 'border-slate-200' : 'border-[#1E293B]'
+        }`}>
+          <Link to="/" className="flex items-center gap-2.5 min-w-0">
+            <img src="/svec-logo.png" alt="SVEC" className="w-8 h-8 object-contain shrink-0" />
+            <div className="min-w-0">
+              <div className={`text-xs font-heading font-black tracking-tight truncate ${
+                isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+              }`}>
+                Sri Vasavi Sports Club
+              </div>
+              <div className={`text-[10px] font-mono truncate ${
+                isLight ? 'text-slate-500' : 'text-[#64748B]'
+              }`}>
+                Student Portal
+              </div>
+            </div>
+          </Link>
+          <button
+            onClick={() => setMobileSidePanelOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg text-[#8B95A7] hover:text-[#F5F7FA] cursor-pointer"
+            aria-label="Close navigation"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {navSections.map((section, sIdx) => (
+            <div key={section.title || `sec_${sIdx}`} className="space-y-1">
+              {section.title && (
+                <div className={`px-3 pb-1 text-[10px] font-mono uppercase tracking-widest font-bold ${
+                  isLight ? 'text-slate-400' : 'text-[#64748B]'
+                }`}>
+                  {section.title}
+                </div>
+              )}
+              {section.items.map(item => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileSidePanelOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] lg:min-h-0 lg:py-2 rounded-xl text-xs font-heading font-bold transition-all cursor-pointer text-left ${
+                      isActive
+                        ? 'bg-[#B8FF3D] text-[#070A0F] shadow-sm shadow-[#B8FF3D]/15'
+                        : isLight
+                          ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                          : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]/70'
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    {item.badge !== undefined ? (
+                      <span className="px-1.5 py-0.2 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold font-mono">
+                        {item.badge}
+                      </span>
+                    ) : item.count !== undefined ? (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                        isActive
+                          ? 'bg-[#070A0F]/15 text-[#070A0F]'
+                          : isLight
+                            ? 'bg-slate-100 text-slate-600'
+                            : 'bg-[#121824] text-[#8B95A7]'
+                      }`}>
+                        {item.count}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        {/* Mobile Drawer Quick Utilities (Theme + Public Portal) */}
+        <div className={`lg:hidden px-4 py-3 border-t flex items-center justify-between gap-2 shrink-0 ${
+          isLight ? 'border-slate-200' : 'border-[#1E293B]'
+        }`}>
+          <Link
+            to="/"
+            onClick={() => setMobileSidePanelOpen(false)}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl border text-xs font-mono transition-colors ${
+              isLight
+                ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                : 'bg-[#0B101D] hover:bg-[#121824] border-[#1E293B] text-[#F5F7FA]'
+            }`}
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Public Portal</span>
+          </Link>
+          <ThemeToggle />
+        </div>
+
+        {/* College Footer */}
+        <div className={`px-4 py-3 border-t text-[10px] leading-tight shrink-0 ${
+          isLight ? 'border-slate-200 text-slate-500' : 'border-[#1E293B] text-[#64748B]'
+        }`}>
+          <div className={`font-semibold ${isLight ? 'text-slate-700' : 'text-[#8B95A7]'}`}>
+            Sri Vasavi Engineering College
+          </div>
+          <div>Tadepalligudem</div>
+        </div>
+      </aside>
+
+      {/* ========================================================= */}
+      {/* RIGHT COLUMN: SLIM TOP UTILITY BAR + MAIN VIEWPORT        */}
+      {/* ========================================================= */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Slim Portal Utility Bar (No Public Header) */}
+        <header className={`h-16 px-4 sm:px-6 lg:px-8 border-b flex items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur-md ${
+          isLight ? 'bg-white/90 border-slate-200' : 'bg-[#070A0F]/90 border-[#1E293B]'
+        }`}>
+          <div className="flex items-center gap-3 min-w-0">
             <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-heading font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                isActive
-                  ? 'bg-[#B8FF3D] text-[#070A0F] shadow-sm shadow-[#B8FF3D]/20'
-                  : 'bg-[#0B101D] border border-[#1E293B] text-[#8B95A7] hover:text-[#F5F7FA]'
+              onClick={() => setMobileSidePanelOpen(true)}
+              className={`lg:hidden p-2 rounded-xl border cursor-pointer ${
+                isLight
+                  ? 'bg-slate-50 border-slate-200 text-slate-700'
+                  : 'bg-[#0B101D] border-[#1E293B] text-[#F5F7FA]'
+              }`}
+              aria-label="Open navigation"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <div className={`text-sm font-heading font-bold truncate ${
+                isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+              }`}>
+                {currentTabLabel}
+              </div>
+              <div className={`text-[11px] font-mono truncate hidden sm:block ${
+                isLight ? 'text-slate-500' : 'text-[#64748B]'
+              }`}>
+                {profile?.full_name || 'Student Athlete'} · {rollNumber}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
+            <button
+              onClick={() => setActiveTab('notifications')}
+              title="Notifications"
+              className={`relative p-2.5 sm:p-2 rounded-xl border transition-colors cursor-pointer ${
+                isLight
+                  ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                  : 'bg-[#0B101D] hover:bg-[#121824] border-[#1E293B] text-[#8B95A7] hover:text-[#F5F7FA]'
               }`}
             >
-              <span>{item.label}</span>
-              {item.badge !== undefined && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold font-mono">
-                  {item.badge}
+              <Bell className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FF3B30] text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                  {unreadCount}
                 </span>
               )}
             </button>
-          );
-        })}
-      </div>
-
-      {/* 3-PART DESKTOP COMPOSITION */}
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
-        
-        {/* ========================================================= */}
-        {/* LEFT COLUMN: DEDICATED STUDENT NAVIGATION SIDEBAR         */}
-        {/* ========================================================= */}
-        <aside className={`w-full lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-20 space-y-3.5 ${
-          mobileSidePanelOpen ? 'block' : 'hidden lg:block'
-        }`}>
-          
-          {/* Sidebar Header Card */}
-          <div className="p-4 rounded-2xl bg-[#0B101D] border border-[#1E293B] flex items-center gap-3 transition-colors">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-[#00F0FF] flex items-center justify-center shrink-0">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-heading font-black text-[#F5F7FA] uppercase tracking-wider">
-                STUDENT PORTAL
-              </div>
-              <div className="text-[11px] text-[#8B95A7] truncate">
-                Sri Vasavi Engineering College
-              </div>
-            </div>
-          </div>
-
-          {/* Grouped Contents Navigation Panel */}
-          <nav className="p-3 rounded-2xl bg-[#0B101D] border border-[#1E293B] space-y-4 transition-colors">
-            {navSections.map((section, sIdx) => (
-              <div key={section.title || `sec_${sIdx}`} className="space-y-1">
-                {section.title && (
-                  <div className="px-3 py-1 text-[10px] font-mono uppercase tracking-widest text-[#64748B] font-bold">
-                    {section.title}
-                  </div>
-                )}
-                {section.items.map(item => {
-                  const isActive = activeTab === item.id;
-                  const IconComponent = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        setActiveTab(item.id);
-                        setMobileSidePanelOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-heading font-bold transition-all cursor-pointer text-left ${
-                        isActive
-                          ? 'bg-[#B8FF3D] text-[#070A0F] shadow-md shadow-[#B8FF3D]/15'
-                          : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 truncate">
-                        <IconComponent className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#070A0F]' : 'text-[#8B95A7]'}`} />
-                        <span className="truncate">{item.label}</span>
-                      </div>
-                      {item.badge !== undefined ? (
-                        <span className="px-1.5 py-0.2 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold font-mono">
-                          {item.badge}
-                        </span>
-                      ) : item.count !== undefined ? (
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                          isActive ? 'bg-[#070A0F]/15 text-[#070A0F]' : 'bg-[#121824] text-[#8B95A7]'
-                        }`}>
-                          {item.count}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-
-          {/* Sign Out Action */}
-          <div>
+            <Link
+              to="/"
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-mono transition-colors ${
+                isLight
+                  ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                  : 'bg-[#0B101D] hover:bg-[#121824] border-[#1E293B] text-[#F5F7FA] hover:border-[#B8FF3D]/40'
+              }`}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Public Portal</span>
+            </Link>
             <button
               onClick={handleSignOut}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#0B101D] hover:bg-rose-500/10 border border-[#1E293B] hover:border-rose-500/40 text-xs font-mono font-bold text-[#8B95A7] hover:text-rose-400 flex items-center justify-center gap-2 transition-colors cursor-pointer text-center"
+              title="Sign Out"
+              aria-label="Sign Out"
+              className={`inline-flex items-center gap-1.5 p-2.5 sm:px-3 sm:py-2 rounded-xl border text-xs font-mono transition-colors cursor-pointer ${
+                isLight
+                  ? 'bg-slate-50 hover:bg-rose-50 border-slate-200 hover:border-rose-200 text-slate-700 hover:text-rose-600'
+                  : 'bg-[#0B101D] hover:bg-rose-500/10 border-[#1E293B] hover:border-rose-500/40 text-[#8B95A7] hover:text-rose-400'
+              }`}
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
+        </header>
 
-        </aside>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 pb-8 space-y-4 sm:space-y-6">
 
-        {/* ========================================================= */}
-        {/* RIGHT COLUMN: MAIN CONTENT VIEWPORT                       */}
-        {/* ========================================================= */}
-        <main className="flex-1 min-w-0 w-full space-y-6">
-
-          {/* Section Header Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
-            <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-heading font-black text-[#F5F7FA] uppercase tracking-tight">
-                STUDENT DASHBOARD
-              </h1>
-              <p className="text-xs text-[#8B95A7]">
-                Your academic sports participation, upcoming activities, and achievements.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
-              <button
-                onClick={() => setActiveTab('trials_browse')}
-                className="px-3.5 py-2 rounded-xl bg-[#0B101D] hover:bg-[#121824] border border-[#1E293B] text-xs font-mono text-[#F5F7FA] hover:text-[#B8FF3D] flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>Browse Trials</span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#00F0FF]" />
-              </button>
-              
-              <button
-                onClick={() => setActiveTab('tournaments')}
-                className="px-3.5 py-2 rounded-xl bg-[#0B101D] hover:bg-[#121824] border border-[#1E293B] text-xs font-mono text-[#F5F7FA] hover:text-[#B8FF3D] flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>Tournaments</span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#00F0FF]" />
-              </button>
-            </div>
+          {/* Mobile Quick Section Pills (Core 4 tabs; full menu in drawer) */}
+          <div className="lg:hidden grid grid-cols-4 gap-1.5">
+            {([
+              { id: 'dashboard', label: 'Overview' },
+              { id: 'trials_browse', label: 'Trials' },
+              { id: 'trials', label: 'Passes' },
+              { id: 'results', label: 'Results' },
+            ] as const).map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`px-2 py-2.5 rounded-xl text-[11px] font-heading font-bold text-center transition-all cursor-pointer truncate ${
+                    isActive
+                      ? 'bg-[#B8FF3D] text-[#070A0F]'
+                      : isLight
+                        ? 'bg-white border border-slate-200 text-slate-600'
+                        : 'bg-[#0B101D] border border-[#1E293B] text-[#8B95A7]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* ========================================================= */}
@@ -555,379 +647,372 @@ export const AthleteIdentityCard: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                  
-                  {/* Left Column (Desktop: 7 cols, Mobile: full width) */}
-                  <div className="lg:col-span-7 space-y-4">
-                    
-                    {/* 1. STUDENT PROFILE */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-colors ${
-                      isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          {profile?.avatar_url ? (
-                            <img
-                              src={profile.avatar_url}
-                              alt={profile.full_name}
-                              className="w-12 h-12 rounded-full object-cover border border-[#1E293B] shrink-0"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-[#B8FF3D] font-heading font-black text-lg flex items-center justify-center shrink-0">
-                              {profile?.full_name?.charAt(0)?.toUpperCase() || 'S'}
-                            </div>
-                          )}
-                          <div className="min-w-0">
+                <div className="space-y-5">
+                  {/* 1. STUDENT IDENTITY SUMMARY HEADER */}
+                  <div className={`p-5 rounded-2xl border transition-colors ${
+                    isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+                  }`}>
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        {profile?.avatar_url ? (
+                          <img
+                            src={profile.avatar_url}
+                            alt={profile.full_name}
+                            className="w-12 h-12 rounded-full object-cover border border-[#1E293B] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-[#B8FF3D] font-heading font-black text-lg flex items-center justify-center shrink-0">
+                            {profile?.full_name?.charAt(0)?.toUpperCase() || 'S'}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2.5 flex-wrap">
                             <h2 className={`text-base sm:text-lg font-heading font-bold truncate ${
                               isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
                             }`}>
                               {profile?.full_name || 'Student'}
                             </h2>
-                            <div className={`text-xs font-mono font-medium truncate ${
-                              isLight ? 'text-slate-700' : 'text-[#8B95A7]'
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
+                              isLight 
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
                             }`}>
-                              <span className={isLight ? 'text-emerald-700 font-bold' : 'text-[#B8FF3D] font-bold'}>
-                                {rollNumber}
-                              </span>
-                              <span className="mx-1.5 opacity-40">·</span>
-                              <span>{academicBranch}</span>
-                              <span className="mx-1.5 opacity-40">·</span>
-                              <span>{academicYear}</span>
-                            </div>
-                            <div className={`text-[11px] font-mono truncate mt-0.5 ${
-                              isLight ? 'text-slate-500' : 'text-[#64748B]'
-                            }`}>
-                              {profile?.email || 'student@svec.ac.in'}
-                            </div>
+                              Active
+                            </span>
+                          </div>
+                          <div className={`text-xs font-mono font-medium truncate mt-0.5 ${
+                            isLight ? 'text-slate-700' : 'text-[#8B95A7]'
+                          }`}>
+                            <span className={isLight ? 'text-emerald-700 font-bold' : 'text-[#B8FF3D] font-bold'}>
+                              {rollNumber}
+                            </span>
+                            <span className="mx-1.5 opacity-40">·</span>
+                            <span>{academicBranch}</span>
+                            <span className="mx-1.5 opacity-40">·</span>
+                            <span>{academicYear}</span>
+                          </div>
+                          <div className={`text-[11px] font-mono truncate mt-0.5 ${
+                            isLight ? 'text-slate-500' : 'text-[#64748B]'
+                          }`}>
+                            {profile?.email || 'student@svec.ac.in'}
                           </div>
                         </div>
+                      </div>
 
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 border ${
-                          isLight 
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
-                            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                      {/* Inline Quick Summary Counters */}
+                      <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-3 md:pt-0 border-t md:border-t-0 md:border-l md:pl-6 border-current/10 shrink-0">
+                        <div className={`p-2.5 md:p-0 rounded-xl md:rounded-none text-center md:text-left ${
+                          isLight ? 'bg-slate-50 md:bg-transparent' : 'bg-[#080D16] md:bg-transparent'
                         }`}>
-                          Active
-                        </span>
+                          <div className={`text-base sm:text-lg font-heading font-black tabular-nums ${isLight ? 'text-slate-900' : 'text-[#F5F7FA]'}`}>
+                            {trialPasses.length + tournamentRegs.length}
+                          </div>
+                          <div className={`text-[10px] font-mono uppercase ${isLight ? 'text-slate-500' : 'text-[#64748B]'}`}>
+                            <span className="sm:hidden">Apps</span>
+                            <span className="hidden sm:inline">Applications</span>
+                          </div>
+                        </div>
+                        <div className={`p-2.5 md:p-0 rounded-xl md:rounded-none text-center md:text-left ${
+                          isLight ? 'bg-slate-50 md:bg-transparent' : 'bg-[#080D16] md:bg-transparent'
+                        }`}>
+                          <div className={`text-base sm:text-lg font-heading font-black tabular-nums ${isLight ? 'text-slate-900' : 'text-[#F5F7FA]'}`}>
+                            {trialPasses.length}
+                          </div>
+                          <div className={`text-[10px] font-mono uppercase ${isLight ? 'text-slate-500' : 'text-[#64748B]'}`}>
+                            <span className="sm:hidden">Passes</span>
+                            <span className="hidden sm:inline">Trial Passes</span>
+                          </div>
+                        </div>
+                        <div className={`p-2.5 md:p-0 rounded-xl md:rounded-none text-center md:text-left ${
+                          isLight ? 'bg-slate-50 md:bg-transparent' : 'bg-[#080D16] md:bg-transparent'
+                        }`}>
+                          <div className={`text-base sm:text-lg font-heading font-black tabular-nums ${isLight ? 'text-slate-900' : 'text-[#F5F7FA]'}`}>
+                            {certificates.length}
+                          </div>
+                          <div className={`text-[10px] font-mono uppercase ${isLight ? 'text-slate-500' : 'text-[#64748B]'}`}>
+                            <span className="sm:hidden">Certs</span>
+                            <span className="hidden sm:inline">Certificates</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
+                  </div>
 
-                    {/* 2. MY SPORTS */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-colors space-y-3 ${
-                      isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Activity className={`w-4 h-4 ${isLight ? 'text-emerald-600' : 'text-[#B8FF3D]'}`} />
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                    {/* Left Column (7 cols) */}
+                    <div className="lg:col-span-7 space-y-4">
+                      {/* 2. MY SPORTS */}
+                      <div className={`p-5 rounded-2xl border transition-colors space-y-3 ${
+                        isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+                      }`}>
+                        <div className="flex items-center justify-between">
                           <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
                             isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
                           }`}>
-                            MY SPORTS
+                            My Sports
                           </h3>
+                          {sports.length > 0 ? (
+                            <button
+                              onClick={() => setActiveTab('sports')}
+                              className={`text-xs font-mono cursor-pointer ${
+                                isLight ? 'text-emerald-700 hover:underline' : 'text-[#00F0FF] hover:underline'
+                              }`}
+                            >
+                              View All
+                            </button>
+                          ) : (
+                            <Link
+                              to="/sports"
+                              className={`text-xs font-mono hover:underline ${
+                                isLight ? 'text-emerald-700' : 'text-[#B8FF3D]'
+                              }`}
+                            >
+                              Explore Sports
+                            </Link>
+                          )}
                         </div>
-                        {sports.length > 0 && (
+
+                        {sports.length === 0 ? (
+                          <p className={`text-xs py-2 ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
+                            No sports registered yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {sports.slice(0, 3).map((s) => (
+                              <div
+                                key={s.id}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
+                                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className={`text-xs font-heading font-bold truncate ${
+                                    isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                                  }`}>
+                                    {s.sport_name}
+                                  </div>
+                                  <div className={`text-[11px] font-mono ${
+                                    isLight ? 'text-slate-500' : 'text-[#8B95A7]'
+                                  }`}>
+                                    {s.role_designation || (s.is_captain ? 'Captain' : 'Active Varsity Player')}
+                                    {s.team_name ? ` · ${s.team_name}` : ''}
+                                  </div>
+                                </div>
+                                <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 ${
+                                  s.is_captain
+                                    ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                                    : isLight
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : 'bg-[#B8FF3D]/10 text-[#B8FF3D] border border-[#B8FF3D]/30'
+                                }`}>
+                                  {s.is_captain ? 'Captain' : 'Active'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. NEXT UP */}
+                      <div className={`p-5 rounded-2xl border transition-colors space-y-3 ${
+                        isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+                      }`}>
+                        <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
+                          isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                        }`}>
+                          Next Up
+                        </h3>
+
+                        {!nextUpActivity ? (
+                          <p className={`text-xs py-2 ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
+                            No upcoming sports activities scheduled.
+                          </p>
+                        ) : (
+                          <div className={`p-3.5 rounded-xl border space-y-2.5 ${
+                            isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
+                          }`}>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className={`text-xs font-heading font-bold truncate ${
+                                  isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                                }`}>
+                                  {nextUpActivity.title}
+                                </div>
+                                <div className={`text-[11px] font-mono mt-0.5 ${
+                                  isLight ? 'text-slate-600' : 'text-[#8B95A7]'
+                                }`}>
+                                  {nextUpActivity.schedule}
+                                </div>
+                              </div>
+                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 border ${
+                                isLight 
+                                  ? 'bg-sky-50 border-sky-200 text-sky-800' 
+                                  : 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                              }`}>
+                                {nextUpActivity.status}
+                              </span>
+                            </div>
+
+                            <div className="pt-1">
+                              <button
+                                onClick={() => setActiveTab(nextUpActivity.tab)}
+                                className={`text-xs font-mono font-bold flex items-center gap-1 cursor-pointer ${
+                                  isLight ? 'text-emerald-700 hover:underline' : 'text-[#B8FF3D] hover:underline'
+                                }`}
+                              >
+                                <span>{nextUpActivity.isTrial ? 'View Trial' : 'View Tournament'}</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right Column (5 cols) */}
+                    <div className="lg:col-span-5 space-y-4">
+                      {/* 4. MY APPLICATIONS */}
+                      <div className={`p-5 rounded-2xl border transition-colors space-y-3 ${
+                        isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+                      }`}>
+                        <div className="flex items-center justify-between">
+                          <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
+                            isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                          }`}>
+                            My Applications
+                          </h3>
                           <button
-                            onClick={() => setActiveTab('sports')}
+                            onClick={() => setActiveTab(latestApplications.length === 0 ? 'trials_browse' : 'applications')}
+                            className={`text-xs font-mono cursor-pointer ${
+                              isLight ? 'text-emerald-700 hover:underline' : 'text-[#B8FF3D] hover:underline'
+                            }`}
+                          >
+                            {latestApplications.length === 0 ? 'Browse Trials' : 'View All'}
+                          </button>
+                        </div>
+
+                        {latestApplications.length === 0 ? (
+                          <p className={`text-xs py-2 ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
+                            No applications submitted yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {latestApplications.map(app => (
+                              <div
+                                key={app.id}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
+                                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className={`text-xs font-heading font-bold truncate ${
+                                    isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                                  }`}>
+                                    {app.title}
+                                  </div>
+                                  <div className={`text-[11px] font-mono ${
+                                    isLight ? 'text-slate-500' : 'text-[#8B95A7]'
+                                  }`}>
+                                    {app.type} · {app.date}
+                                  </div>
+                                </div>
+                                <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 border ${app.statusClass}`}>
+                                  {app.status}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 5. RESULTS */}
+                      <div className={`p-5 rounded-2xl border transition-colors space-y-3 ${
+                        isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+                      }`}>
+                        <div className="flex items-center justify-between">
+                          <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
+                            isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                          }`}>
+                            Results
+                          </h3>
+                          <button
+                            onClick={() => setActiveTab('results')}
                             className={`text-xs font-mono cursor-pointer ${
                               isLight ? 'text-emerald-700 hover:underline' : 'text-[#00F0FF] hover:underline'
                             }`}
                           >
-                            View All
+                            View Results
                           </button>
+                        </div>
+
+                        {results.length === 0 ? (
+                          <p className={`text-xs py-2 ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
+                            No results published yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {results.slice(0, 2).map((res) => (
+                              <div
+                                key={res.id}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
+                                  isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className={`text-xs font-heading font-bold truncate ${
+                                    isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                                  }`}>
+                                    {res.sport_name}
+                                  </div>
+                                  <div className={`text-[11px] font-mono ${
+                                    isLight ? 'text-slate-500' : 'text-[#8B95A7]'
+                                  }`}>
+                                    {res.details || res.title}
+                                  </div>
+                                </div>
+                                <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 border ${
+                                  res.outcome === 'selected' || res.outcome === 'won'
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                                    : 'bg-[#121824] border-[#1E293B] text-[#8B95A7]'
+                                }`}>
+                                  {res.badge_label || (res.outcome ? res.outcome.charAt(0).toUpperCase() + res.outcome.slice(1) : 'Published')}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         )}
                       </div>
 
-                      {sports.length === 0 ? (
-                        <div className={`p-4 rounded-xl border text-center space-y-2.5 ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                        }`}>
-                          <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-[#8B95A7]'}`}>
-                            No sports registered yet.
-                          </p>
-                          <Link
-                            to="/sports"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] font-heading font-bold text-xs uppercase tracking-wider transition-colors"
-                          >
-                            <span>Explore Sports</span>
-                            <ChevronRight className="w-3 h-3" />
-                          </Link>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {sports.slice(0, 3).map((s) => (
-                            <div
-                              key={s.id}
-                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                                isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <div className={`text-xs font-heading font-bold truncate ${
-                                  isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                                }`}>
-                                  {s.sport_name}
-                                </div>
-                                <div className={`text-[11px] font-mono ${
-                                  isLight ? 'text-slate-500' : 'text-[#8B95A7]'
-                                }`}>
-                                  {s.role_designation || (s.is_captain ? 'Captain' : 'Active Varsity Player')}
-                                  {s.team_name ? ` · ${s.team_name}` : ''}
-                                </div>
-                              </div>
-                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 ${
-                                s.is_captain
-                                  ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
-                                  : isLight
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-[#B8FF3D]/10 text-[#B8FF3D] border border-[#B8FF3D]/30'
-                              }`}>
-                                {s.is_captain ? 'Captain' : 'Active'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 3. NEXT UP */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-colors space-y-3 ${
-                      isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-center gap-2">
-                        <Clock className={`w-4 h-4 ${isLight ? 'text-sky-600' : 'text-[#00F0FF]'}`} />
-                        <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
-                          isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                        }`}>
-                          NEXT UP
-                        </h3>
-                      </div>
-
-                      {!nextUpActivity ? (
-                        <div className={`p-4 rounded-xl border text-center ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                        }`}>
-                          <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-[#8B95A7]'}`}>
-                            No upcoming sports activities.
-                          </p>
-                        </div>
-                      ) : (
-                        <div className={`p-3.5 rounded-xl border space-y-2.5 ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                        }`}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className={`text-xs font-heading font-bold truncate ${
-                                isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                              }`}>
-                                {nextUpActivity.title}
-                              </div>
-                              <div className={`text-[11px] font-mono mt-0.5 ${
-                                isLight ? 'text-slate-600' : 'text-[#8B95A7]'
-                              }`}>
-                                {nextUpActivity.schedule}
-                              </div>
-                            </div>
-                            <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 border ${
-                              isLight 
-                                ? 'bg-sky-50 border-sky-200 text-sky-800' 
-                                : 'bg-sky-500/10 border-sky-500/30 text-sky-400'
-                            }`}>
-                              {nextUpActivity.status}
-                            </span>
-                          </div>
-
-                          <div className="pt-1">
-                            <button
-                              onClick={() => setActiveTab(nextUpActivity.tab)}
-                              className={`text-xs font-mono font-bold flex items-center gap-1 cursor-pointer ${
-                                isLight ? 'text-emerald-700 hover:underline' : 'text-[#B8FF3D] hover:underline'
-                              }`}
-                            >
-                              <span>{nextUpActivity.isTrial ? 'View Trial' : 'View Tournament'}</span>
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                  </div>
-
-                  {/* Right Column (Desktop: 5 cols, Mobile: full width) */}
-                  <div className="lg:col-span-5 space-y-4">
-
-                    {/* 4. MY APPLICATIONS */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-colors space-y-3 ${
-                      isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <FileCheck className={`w-4 h-4 ${isLight ? 'text-emerald-600' : 'text-emerald-400'}`} />
-                          <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
-                            isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                          }`}>
-                            MY APPLICATIONS
-                          </h3>
-                        </div>
-                        <button
-                          onClick={() => setActiveTab('applications')}
-                          className={`text-xs font-mono cursor-pointer ${
-                            isLight ? 'text-emerald-700 hover:underline' : 'text-[#00F0FF] hover:underline'
-                          }`}
-                        >
-                          View All
-                        </button>
-                      </div>
-
-                      {latestApplications.length === 0 ? (
-                        <div className={`p-4 rounded-xl border text-center space-y-2 ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                        }`}>
-                          <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-[#8B95A7]'}`}>
-                            No applications submitted yet.
-                          </p>
-                          <button
-                            onClick={() => setActiveTab('trials_browse')}
-                            className={`text-xs font-mono underline cursor-pointer ${
-                              isLight ? 'text-emerald-700' : 'text-[#B8FF3D]'
-                            }`}
-                          >
-                            Browse Open Trials
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {latestApplications.map(app => (
-                            <div
-                              key={app.id}
-                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                                isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <div className={`text-xs font-heading font-bold truncate ${
-                                  isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                                }`}>
-                                  {app.title}
-                                </div>
-                                <div className={`text-[11px] font-mono ${
-                                  isLight ? 'text-slate-500' : 'text-[#8B95A7]'
-                                }`}>
-                                  {app.type} · {app.date}
-                                </div>
-                              </div>
-                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 border ${app.statusClass}`}>
-                                {app.status}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 5. RESULTS */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-colors space-y-3 ${
-                      isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Award className={`w-4 h-4 ${isLight ? 'text-amber-600' : 'text-amber-400'}`} />
-                          <h3 className={`text-xs font-mono uppercase tracking-wider font-bold ${
-                            isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                          }`}>
-                            RESULTS
-                          </h3>
-                        </div>
-                        <button
-                          onClick={() => setActiveTab('results')}
-                          className={`text-xs font-mono cursor-pointer ${
-                            isLight ? 'text-emerald-700 hover:underline' : 'text-[#00F0FF] hover:underline'
-                          }`}
-                        >
-                          View Results
-                        </button>
-                      </div>
-
-                      {results.length === 0 ? (
-                        <div className={`p-4 rounded-xl border text-center ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                        }`}>
-                          <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-[#8B95A7]'}`}>
-                            No results published yet.
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          {results.slice(0, 2).map((res) => (
-                            <div
-                              key={res.id}
-                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                                isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#080D16] border-[#1E293B]'
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <div className={`text-xs font-heading font-bold truncate ${
-                                  isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
-                                }`}>
-                                  {res.sport_name}
-                                </div>
-                                <div className={`text-[11px] font-mono ${
-                                  isLight ? 'text-slate-500' : 'text-[#8B95A7]'
-                                }`}>
-                                  {res.details || res.title}
-                                </div>
-                              </div>
-                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 border ${
-                                res.outcome === 'selected' || res.outcome === 'won'
-                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                                  : 'bg-[#121824] border-[#1E293B] text-[#8B95A7]'
-                              }`}>
-                                {res.badge_label || (res.outcome ? res.outcome.charAt(0).toUpperCase() + res.outcome.slice(1) : 'Published')}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 6. CERTIFICATES */}
-                    <div className={`p-4 sm:p-5 rounded-2xl border transition-colors flex items-center justify-between gap-3 ${
-                      isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-                          isLight ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                        }`}>
-                          <Trophy className="w-4 h-4" />
-                        </div>
+                      {/* 6. CERTIFICATES */}
+                      <div className={`p-5 rounded-2xl border transition-colors flex items-center justify-between gap-3 ${
+                        isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+                      }`}>
                         <div className="min-w-0">
-                          <div className={`text-xs font-heading font-bold truncate ${
+                          <div className={`text-xs font-mono uppercase tracking-wider font-bold ${
                             isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
                           }`}>
                             Certificates
                           </div>
-                          <div className={`text-[11px] font-mono ${
+                          <div className={`text-xs mt-1 ${
                             isLight ? 'text-slate-500' : 'text-[#8B95A7]'
                           }`}>
-                            {certificates.length > 0 ? `${certificates.length} available` : 'No certificates yet'}
+                            {certificates.length > 0 ? `${certificates.length} available` : 'No certificates issued yet.'}
                           </div>
                         </div>
+
+                        <button
+                          onClick={() => setActiveTab('certificates')}
+                          className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold transition-colors cursor-pointer shrink-0 ${
+                            isLight
+                              ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800'
+                              : 'bg-[#121824] hover:bg-[#1E293B] border-[#1E293B] text-[#F5F7FA]'
+                          }`}
+                        >
+                          View
+                        </button>
                       </div>
-
-                      <button
-                        onClick={() => setActiveTab('certificates')}
-                        className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold transition-colors cursor-pointer shrink-0 ${
-                          isLight
-                            ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800'
-                            : 'bg-[#121824] hover:bg-[#1E293B] border-[#1E293B] text-[#F5F7FA]'
-                        }`}
-                      >
-                        View
-                      </button>
                     </div>
-
                   </div>
-
                 </div>
               )}
             </div>
@@ -1625,54 +1710,95 @@ export const AthleteIdentityCard: React.FC = () => {
           {/* ========================================================= */}
           {activeTab === 'notifications' && (
             <div className="space-y-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-heading font-black text-[#F5F7FA] uppercase">
+                  <h2 className={`text-xl font-heading font-black uppercase ${
+                    isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                  }`}>
                     Notifications Center
                   </h2>
-                  <p className="text-xs text-[#8B95A7]">
-                    Actionable sports notices, trial confirmations, and official results.
+                  <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
+                    Selection trials, live matches, tournament updates, certificates, and campus sports news.
                   </p>
                 </div>
-                {unreadCount > 0 && (
-                  <button
-                    onClick={() => markAllAsRead()}
-                    className="px-3 py-1.5 rounded-xl bg-[#0B101D] border border-[#1E293B] text-xs font-mono text-[#B8FF3D] cursor-pointer"
-                  >
-                    Mark All Read
-                  </button>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={() => markAllAsRead()}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-mono cursor-pointer ${
+                        isLight
+                          ? 'bg-white border-slate-200 text-emerald-700 hover:bg-slate-50'
+                          : 'bg-[#0B101D] border-[#1E293B] text-[#B8FF3D] hover:bg-[#121824]'
+                      }`}
+                    >
+                      Mark All Read
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      onClick={() => clearAllNotifications()}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-mono cursor-pointer ${
+                        isLight
+                          ? 'bg-white border-slate-200 text-rose-600 hover:bg-rose-50'
+                          : 'bg-[#0B101D] border-[#1E293B] text-rose-400 hover:bg-rose-500/10'
+                      }`}
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
               </div>
 
               {loadingNotifs ? (
-                <div className="p-8 rounded-2xl bg-[#0B101D] border border-[#1E293B] text-center text-xs font-mono text-[#8B95A7]">
+                <div className={`p-8 rounded-2xl border text-center text-xs font-mono ${
+                  isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-[#0B101D] border-[#1E293B] text-[#8B95A7]'
+                }`}>
                   Loading notifications...
                 </div>
               ) : notifications.length === 0 ? (
-                <div className="p-8 rounded-2xl bg-[#0B101D] border border-[#1E293B] text-center text-xs font-mono text-[#8B95A7]">
-                  No notifications found.
+                <div className={`p-8 rounded-2xl border text-center text-xs font-mono ${
+                  isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-[#0B101D] border-[#1E293B] text-[#8B95A7]'
+                }`}>
+                  All caught up. No new notifications.
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {notifications.map(n => (
                     <div
                       key={n.id}
-                      onClick={() => !n.read && markAsRead(n.id)}
+                      onClick={() => {
+                        if (!n.read) markAsRead(n.id);
+                        if (n.link_url && ['dashboard', 'trials_browse', 'trials', 'tournaments', 'applications', 'results', 'certificates', 'events'].includes(n.link_url)) {
+                          setActiveTab(n.link_url as TabType);
+                        }
+                      }}
                       className={`p-4 rounded-2xl border transition-colors cursor-pointer ${
                         !n.read 
-                          ? 'bg-[#0E1524] border-[#B8FF3D]/40' 
-                          : 'bg-[#0B101D] border-[#1E293B]'
+                          ? isLight
+                            ? 'bg-emerald-50/50 border-emerald-300'
+                            : 'bg-[#0E1524] border-[#B8FF3D]/40'
+                          : isLight
+                            ? 'bg-white border-slate-200'
+                            : 'bg-[#0B101D] border-[#1E293B]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className={`text-sm font-heading font-black ${!n.read ? 'text-[#F5F7FA]' : 'text-[#CBD5E1]'}`}>
+                        <h4 className={`text-sm font-heading font-bold ${
+                          !n.read
+                            ? isLight ? 'text-slate-900' : 'text-[#F5F7FA]'
+                            : isLight ? 'text-slate-600' : 'text-[#CBD5E1]'
+                        }`}>
                           {n.title}
                         </h4>
-                        <span className="text-[10px] font-mono text-[#64748B]">
+                        <span className={`text-[10px] font-mono shrink-0 ${
+                          isLight ? 'text-slate-400' : 'text-[#64748B]'
+                        }`}>
                           {new Date(n.created_at).toLocaleDateString()}
                         </span>
                       </div>
-                      <p className="text-xs text-[#8B95A7] mt-1 leading-relaxed">
+                      <p className={`text-xs mt-1 leading-relaxed ${
+                        isLight ? 'text-slate-600' : 'text-[#8B95A7]'
+                      }`}>
                         {n.message}
                       </p>
                     </div>

@@ -92,24 +92,6 @@ const PublicLayout: React.FC = () => {
           <Route path="/trials" element={<SelectionTrialsPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/terms" element={<TermsOfServicePage />} />
-          
-          {/* Protected Athlete Profile & Student Portal */}
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute requiredRole="member">
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/student"
-            element={
-              <ProtectedRoute requiredRole="member">
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
 
           {/* 404 Catch-All Route */}
           <Route path="*" element={<NotFoundPage />} />
@@ -149,6 +131,24 @@ export default function App() {
                   <Routes>
                 {/* Dedicated Login Portal */}
                 <Route path="/login" element={<LoginPage />} />
+
+                {/* Dedicated Student Portal (No Public Header) */}
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute requiredRole="member">
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/student"
+                  element={
+                    <ProtectedRoute requiredRole="member">
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
 
                 {/* Dedicated Live QR Scanner Route */}
                 <Route

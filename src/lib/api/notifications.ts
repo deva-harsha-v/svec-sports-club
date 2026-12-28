@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { supabase, isSupabaseConfigured } from '../supabase';
 
 export interface StudentNotification {
   id: string;
@@ -12,14 +12,20 @@ export interface StudentNotification {
 }
 
 export const notificationsApi = {
-  async getMyNotifications(): Promise<StudentNotification[]> {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return [];
+  async getMyNotifications(profileId?: string): Promise<StudentNotification[]> {
+    if (!isSupabaseConfigured) return [];
+
+    let targetId = profileId;
+    if (!targetId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      targetId = user?.id;
+    }
+    if (!targetId) return [];
 
     const { data, error } = await supabase
       .from('notifications')
       .select('*')
-      .eq('profile_id', user.id)
+      .eq('profile_id', targetId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -31,6 +37,8 @@ export const notificationsApi = {
   },
 
   async markAsRead(id: string): Promise<void> {
+    if (!isSupabaseConfigured) return;
+
     const { error } = await supabase
       .from('notifications')
       .update({ read: true })
@@ -41,14 +49,20 @@ export const notificationsApi = {
     }
   },
 
-  async markAllAsRead(): Promise<void> {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+  async markAllAsRead(profileId?: string): Promise<void> {
+    if (!isSupabaseConfigured) return;
+
+    let targetId = profileId;
+    if (!targetId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      targetId = user?.id;
+    }
+    if (!targetId) return;
 
     const { error } = await supabase
       .from('notifications')
       .update({ read: true })
-      .eq('profile_id', user.id)
+      .eq('profile_id', targetId)
       .eq('read', false);
 
     if (error) {

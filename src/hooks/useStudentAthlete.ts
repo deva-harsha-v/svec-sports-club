@@ -6,7 +6,12 @@ import { selectionTrialsApi } from '../lib/api/selectionTrials';
 import { registrationsApi } from '../lib/api/registrations';
 import { certificatesApi } from '../lib/api/certificates';
 import { notificationsApi, StudentNotification } from '../lib/api/notifications';
-import { Profile, SelectionRegistration, Registration, Certificate } from '../lib/types';
+import { tournamentsApi } from '../lib/api/tournaments';
+import { matchesApi } from '../lib/api/matches';
+import { newsApi } from '../lib/api/news';
+import { eventsApi } from '../lib/api/events';
+import { readJsonStorage, writeJsonStorage } from '../lib/storage';
+import { Profile, SelectionRegistration, Registration, Certificate, SelectionTrial, Tournament, Match, NewsItem, ClubEvent } from '../lib/types';
 
 // Verified Sport Participation Record
 export interface AthleteSportParticipation {
@@ -390,17 +395,55 @@ export function useMyNotifications() {
   const userId = currentUser?.id;
   const queryClient = useQueryClient();
 
+  const readKey = userId ? `svec_student_notif_read_${userId}` : '';
+  const clearedKey = userId ? `svec_student_notif_cleared_${userId}` : '';
+
   const query = useQuery<StudentNotification[]>({
     queryKey: ['student', 'notifications', userId],
     queryFn: async () => {
       if (!userId) return [];
-      const dbNotifications = await notificationsApi.getMyNotifications();
 
-      // Synthesize dynamic notifications from active trial passes if DB empty
-      const trialPasses = await selectionTrialsApi.getMyRegistrations();
+      const readIds = new Set<string>(readJsonStorage<string[]>(readKey, []));
+      const clearedIds = new Set<string>(readJsonStorage<string[]>(clearedKey, []));
+
+      const [
+        dbNotifications,
+        trialPasses,
+        publicTrials,
+        tournamentRegs,
+        allTournaments,
+        allMatches,
+        certificates,
+        newsItems,
+        events
+      ] = await Promise.all([
+        notificationsApi.getMyNotifications(userId),
+        selectionTrialsApi.getMyRegistrations().catch(() => [] as SelectionRegistration[]),
+        selectionTrialsApi.getPublicTrials().catch(() => [] as SelectionTrial[]),
+        registrationsApi.getMyRegistrations().catch(() => [] as Registration[]),
+        tournamentsApi.getAll().catch(() => [] as Tournament[]),
+        matchesApi.getAll().catch(() => [] as Match[]),
+        certificatesApi.getMyCertificates().catch(() => [] as Certificate[]),
+        newsApi.getAll().catch(() => [] as NewsItem[]),
+        eventsApi.getAll().catch(() => [] as ClubEvent[])
+      ]);
+
       const syntheticAlerts: StudentNotification[] = [];
 
+      // 1. Student's trial passes & evaluations
       trialPasses.forEach(tp => {
+        if (tp.status === 'registered') {
+          syntheticAlerts.push({
+            id: `notif-trial-reg-${tp.id}`,
+            profile_id: userId,
+            title: 'Selection Trial Pass Issued',
+            message: `Registered for ${tp.trial_title || 'Selection Trial'}${tp.session_title ? ` · ${tp.session_title}` : ''}.`,
+            type: 'registration',
+            read: false,
+            link_url: 'trials',
+            created_at: tp.registered_at
+          });
+        }
         if (tp.status === 'checked_in') {
           syntheticAlerts.push({
             id: `notif-checkin-${tp.id}`,
@@ -408,7 +451,8 @@ export function useMyNotifications() {
             title: 'Attendance Gate Verified',
             message: `Check-in confirmed for ${tp.trial_title || 'Selection Trial'} (${tp.session_title || 'Session'}).`,
             type: 'registration',
-            read: true,
+            read: false,
+            link_url: 'trials',
             created_at: tp.registered_at
           });
         }
@@ -420,12 +464,121 @@ export function useMyNotifications() {
             message: `Official results published for ${tp.trial_title}. Decision: ${tp.evaluation_status.toUpperCase()}.`,
             type: 'general',
             read: false,
+            link_url: 'results',
             created_at: tp.registered_at
           });
         }
       });
 
-      // Merge and sort
+      // 2. Open selection trials available for registration
+      publicTrials
+        .filter(t => t.computed_status === 'registration_open' || t.computed_status === 'upcoming')
+        .slice(0, 4)
+        .forEach(t => {
+          syntheticAlerts.push({
+            id: `notif-open-trial-${t.id}`,
+            profile_id: userId,
+            title: t.computed_status === 'registration_open' ? `Trial Open: ${t.title}` : `Upcoming Trial: ${t.title}`,
+            message: `${t.sport_name || 'Sports'} · ${t.venue_name || 'SVEC Campus'}${t.registration_deadline_date ? ` · Deadline ${t.registration_deadline_date}` : ''}.`,
+            type: 'registration',
+            read: false,
+            link_url: 'trials_browse',
+            created_at: t.created_at || t.circular_date || new Date().toISOString()
+          });
+        });
+
+      // 3. Live matches & open tournaments
+      allMatches
+        .filter(m => m.status === 'live')
+        .slice(0, 3)
+        .forEach(m => {
+          syntheticAlerts.push({
+            id: `notif-live-match-${m.id}`,
+            profile_id: userId,
+            title: `Live Match: ${m.team1?.name || 'Team 1'} vs ${m.team2?.name || 'Team 2'}`,
+            message: `${m.round_name || 'Tournament Match'} · ${m.result?.team1_score ?? 0} - ${m.result?.team2_score ?? 0}${m.venue_name ? ` at ${m.venue_name}` : ''}.`,
+            type: 'match',
+            read: false,
+            link_url: 'tournaments',
+            created_at: m.start_time || new Date().toISOString()
+          });
+        });
+
+      allTournaments
+        .filter(t => t.status === 'registration_open' || t.status === 'live' || t.status === 'upcoming')
+        .slice(0, 3)
+        .forEach(t => {
+          syntheticAlerts.push({
+            id: `notif-tourn-${t.id}-${t.status}`,
+            profile_id: userId,
+            title: t.status === 'registration_open' ? `Tournament Registration Open: ${t.title}` : t.status === 'live' ? `Tournament Live: ${t.title}` : `Upcoming Tournament: ${t.title}`,
+            message: `${t.sport_name || 'Varsity'} · ${t.venue_name || 'SVEC Campus'}`,
+            type: 'match',
+            read: false,
+            link_url: 'tournaments',
+            created_at: t.start_date || new Date().toISOString()
+          });
+        });
+
+      // 4. Student's own tournament registrations
+      tournamentRegs.forEach(reg => {
+        syntheticAlerts.push({
+          id: `notif-my-tourn-reg-${reg.id}-${reg.status}`,
+          profile_id: userId,
+          title: `Tournament Entry: ${reg.tournament_title || 'Campus Tournament'}`,
+          message: `${reg.team_name ? `Team ${reg.team_name} · ` : ''}Status: ${(reg.status || 'pending').toUpperCase()}.`,
+          type: 'registration',
+          read: false,
+          link_url: 'applications',
+          created_at: reg.created_at || new Date().toISOString()
+        });
+      });
+
+      // 5. Issued certificates
+      certificates.forEach(cert => {
+        syntheticAlerts.push({
+          id: `notif-cert-${cert.id}`,
+          profile_id: userId,
+          title: `Certificate Issued: ${cert.rank_achieved}`,
+          message: `${cert.tournament_title} (${cert.sport_name}) · No: ${cert.certificate_no}`,
+          type: 'certificate',
+          read: false,
+          link_url: 'certificates',
+          created_at: cert.issue_date
+        });
+      });
+
+      // 6. Campus sports news & circulars
+      newsItems.slice(0, 3).forEach(item => {
+        syntheticAlerts.push({
+          id: `notif-news-${item.id}`,
+          profile_id: userId,
+          title: `Sports News: ${item.title}`,
+          message: item.summary || item.content.slice(0, 110),
+          type: 'general',
+          read: false,
+          link_url: 'dashboard',
+          created_at: item.created_at || new Date().toISOString()
+        });
+      });
+
+      // 7. Upcoming campus events
+      events
+        .filter(ev => new Date(ev.start_time).getTime() >= Date.now() - 86400000)
+        .slice(0, 3)
+        .forEach(ev => {
+          syntheticAlerts.push({
+            id: `notif-event-${ev.id}`,
+            profile_id: userId,
+            title: `Upcoming Event: ${ev.title}`,
+            message: `${ev.sport_name || 'Athletics'} · ${ev.venue_name || 'SVEC Campus'}`,
+            type: 'general',
+            read: false,
+            link_url: 'events',
+            created_at: ev.start_time
+          });
+        });
+
       const merged = [...dbNotifications];
       syntheticAlerts.forEach(syn => {
         if (!merged.some(m => m.id === syn.id)) {
@@ -433,20 +586,55 @@ export function useMyNotifications() {
         }
       });
 
-      return merged.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      return merged
+        .filter(n => !clearedIds.has(n.id))
+        .map(n => (readIds.has(n.id) ? { ...n, read: true } : n))
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     },
     enabled: !!userId,
   });
 
   const markAsReadMutation = useMutation({
-    mutationFn: (notifId: string) => notificationsApi.markAsRead(notifId),
+    mutationFn: async (notifId: string) => {
+      if (readKey) {
+        const readIds = new Set<string>(readJsonStorage<string[]>(readKey, []));
+        readIds.add(notifId);
+        writeJsonStorage(readKey, Array.from(readIds));
+      }
+      if (!notifId.startsWith('notif-')) {
+        await notificationsApi.markAsRead(notifId);
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student', 'notifications', userId] });
     }
   });
 
   const markAllAsReadMutation = useMutation({
-    mutationFn: () => notificationsApi.markAllAsRead(),
+    mutationFn: async () => {
+      const current = queryClient.getQueryData<StudentNotification[]>(['student', 'notifications', userId]) || [];
+      if (readKey) {
+        const readIds = new Set<string>(readJsonStorage<string[]>(readKey, []));
+        current.forEach(n => readIds.add(n.id));
+        writeJsonStorage(readKey, Array.from(readIds));
+      }
+      await notificationsApi.markAllAsRead(userId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student', 'notifications', userId] });
+    }
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: async () => {
+      const current = queryClient.getQueryData<StudentNotification[]>(['student', 'notifications', userId]) || [];
+      if (clearedKey) {
+        const clearedIds = new Set<string>(readJsonStorage<string[]>(clearedKey, []));
+        current.forEach(n => clearedIds.add(n.id));
+        writeJsonStorage(clearedKey, Array.from(clearedIds));
+      }
+      await notificationsApi.markAllAsRead(userId);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['student', 'notifications', userId] });
     }
@@ -458,5 +646,6 @@ export function useMyNotifications() {
     unreadCount: (query.data || []).filter(n => !n.read).length,
     markAsRead: markAsReadMutation.mutate,
     markAllAsRead: markAllAsReadMutation.mutate,
+    clearAll: clearAllMutation.mutate,
   };
 }
