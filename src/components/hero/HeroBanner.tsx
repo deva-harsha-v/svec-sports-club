@@ -44,10 +44,10 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         <motion.div
           key={current.bg}
           initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: isLight ? 0.20 : 0.65, scale: 1 }}
+          animate={{ opacity: isLight ? 0.55 : 0.65, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 1.2, ease: 'easeOut' }}
-          className="absolute inset-0 bg-cover bg-center contrast-110 pointer-events-none"
+          className="absolute inset-0 bg-cover bg-center contrast-110 saturate-110 pointer-events-none"
           style={{ backgroundImage: `url(${current.bg})` }}
         />
       </AnimatePresence>
@@ -55,8 +55,8 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       {/* Broadcast Gradients tailored per theme for guaranteed legibility */}
       {isLight ? (
         <>
-          <div className="absolute inset-0 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/85 to-transparent pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#F8FAFC]/95 via-[#F8FAFC]/80 to-[#F8FAFC]/40 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/35 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#F8FAFC]/90 via-[#F8FAFC]/55 to-transparent pointer-events-none" />
         </>
       ) : (
         <>
