@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSportsClub } from '../../context/SportsClubContext';
+import { PasswordInput } from '../ui/PasswordInput';
 import { 
   tournamentsApi, 
   newsApi, 
@@ -21,22 +23,47 @@ import {
   Sport,
   ClubEvent
 } from '../../lib/types';
-import { supabase } from '../../lib/supabase';
-import { downloadCertificatePdf } from '../../lib/certificateGenerator';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import {
+  downloadCertificatePdf,
+  getCertificateTemplate,
+  saveCertificateTemplate,
+  clearCertificateTemplate,
+  CertificateTemplateConfig
+} from '../../lib/certificateGenerator';
 import { ThemeToggle } from '../common/ThemeToggle';
+import { TournamentManager } from './TournamentManager';
+import { SportsManager } from './SportsManager';
 
 export interface AdminActionNotification {
   id: string;
-  type: 'evaluation_pending' | 'deadline_approaching' | 'ready_to_publish' | 'attendance_pending';
+  type:
+    | 'evaluation_pending'
+    | 'deadline_approaching'
+    | 'ready_to_publish'
+    | 'attendance_pending'
+    | 'team_registered'
+    | 'tournament_registration'
+    | 'tournament'
+    | 'team'
+    | 'match'
+    | 'sport'
+    | 'news'
+    | 'certificate'
+    | 'student'
+    | 'trial';
   title: string;
   subtitle: string;
   description: string;
-  trialId: string;
+  trialId?: string;
+  tournamentId?: string;
+  targetPanel?: 'trials' | 'tournaments' | 'news' | 'certificates' | 'students' | 'sports';
   targetFilter?: 'pending' | 'all' | 'selected';
   targetStatusFilter?: 'checked_in' | 'registered' | 'all';
   badge: string;
   badgeColor: 'amber' | 'lime' | 'cyan';
   count?: number;
+  created_at?: string;
 }
 import { 
   ShieldCheck, 
@@ -77,11 +104,36 @@ import {
   Lock,
   Edit,
   Mail,
-  EyeOff
+  EyeOff,
+  Upload,
+  Trash2
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
   const { currentUser, role, signOut, updateUserAccount } = useAuth();
+  const {
+    tournaments: ctxTournaments,
+    teams: ctxTeams,
+    registrations: ctxRegistrations,
+    matches: ctxMatches,
+    events: ctxEvents,
+    campusCupStandings,
+    hostelCupStandings,
+    certificates: ctxCertificates,
+    adminNotifications,
+    auditLogs,
+    pushAdminNotification,
+    clearAdminNotifications,
+    createClubEvent,
+    deleteClubEvent,
+    awardCampusCupPoints,
+    updateRankingEntity,
+    addRankingEntity,
+    deleteRankingEntity,
+    issueCertificate: issueLocalCertificate,
+    deleteCertificate,
+    publishUpdate
+  } = useSportsClub();
   const navigate = useNavigate();
 
   // Active Sidebar Panel
@@ -107,6 +159,15 @@ export const AdminDashboard: React.FC = () => {
   // Notification Center State
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<AdminActionNotification[]>([]);
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = sessionStorage.getItem('svec_dismissed_admin_alerts');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Check-In State
   const [checkInToken, setCheckInToken] = useState('');
@@ -131,16 +192,40 @@ export const AdminDashboard: React.FC = () => {
   const [newsTitle, setNewsTitle] = useState('');
   const [newsSummary, setNewsSummary] = useState('');
   const [newsContent, setNewsContent] = useState('');
-  const [newsCategory, setNewsCategory] = useState<'Tournament' | 'Campus Cup' | 'Trials' | 'Facility' | 'General'>('Trials');
+  const [newsCategory, setNewsCategory] = useState<
+    'Tournament' | 'Campus Cup' | 'Trials' | 'Achievement' | 'Facility' | 'General'
+  >('Achievement');
   const [newsCover, setNewsCover] = useState('');
   const [newsSuccess, setNewsSuccess] = useState('');
 
   // Certificates State
   const [certAthlete, setCertAthlete] = useState('');
+  const [certRollNo, setCertRollNo] = useState('');
   const [certTourn, setCertTourn] = useState('Inter-Department Athletics Meet 2026');
   const [certSport, setCertSport] = useState('Cricket');
   const [certRank, setCertRank] = useState('Winner / Gold Medal');
+  const [certTemplate, setCertTemplate] = useState<CertificateTemplateConfig | null>(() =>
+    getCertificateTemplate()
+  );
   const [certSuccess, setCertSuccess] = useState('');
+
+  // Events & Calendar State
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventType, setEventType] = useState<ClubEvent['event_type']>('tournament');
+  const [eventSport, setEventSport] = useState('Cricket');
+  const [eventVenue, setEventVenue] = useState('Main Campus Arena');
+  const [eventStart, setEventStart] = useState(() => new Date().toISOString().slice(0, 16));
+  const [eventDesc, setEventDesc] = useState('');
+
+  // Rankings Manager State
+  const [rankingsCupTab, setRankingsCupTab] = useState<'department' | 'hostel'>('department');
+  const [newRankingName, setNewRankingName] = useState('');
+  const [editingRankingId, setEditingRankingId] = useState<string | null>(null);
+  const [editRankingName, setEditRankingName] = useState('');
+  const [editRankingPts, setEditRankingPts] = useState(0);
+  const [editRankingGold, setEditRankingGold] = useState(0);
+  const [editRankingSilver, setEditRankingSilver] = useState(0);
+  const [editRankingBronze, setEditRankingBronze] = useState(0);
 
   // Student accounts management state
   const [studentsList, setStudentsList] = useState<Profile[]>([]);
@@ -257,111 +342,228 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Load Action-Required Notifications
+  // Load Action-Required Notifications (Trials + Tournament Team Registrations)
   const loadNotifications = async () => {
     try {
-      const trialsData = trials.length > 0 ? trials : await selectionTrialsApi.getPublicTrials();
-      if (!trialsData || trialsData.length === 0) return;
-
-      const { data: regsData } = await supabase
-        .from('selection_registrations')
-        .select('id, selection_trial_id, evaluation_status, status');
-
       const alerts: AdminActionNotification[] = [];
-      const regsByTrial = new Map<string, any[]>();
 
-      (regsData || []).forEach((r: any) => {
-        const list = regsByTrial.get(r.selection_trial_id) || [];
-        list.push(r);
-        regsByTrial.set(r.selection_trial_id, list);
+      // A. Tournament Team & Participant Registration Alerts
+      const teamsByTournament = new Map<string, typeof ctxTeams>();
+      ctxTeams.forEach((team) => {
+        const list = teamsByTournament.get(team.tournament_id) || [];
+        list.push(team);
+        teamsByTournament.set(team.tournament_id, list);
       });
 
-      trialsData.forEach((trial) => {
-        const trialRegs = regsByTrial.get(trial.id) || [];
-        const pendingEvals = trialRegs.filter((r: any) => r.evaluation_status === 'pending');
-        const checkedIn = trialRegs.filter((r: any) => r.status === 'checked_in');
-        const notCheckedIn = trialRegs.filter((r: any) => r.status === 'registered');
-
-        // 1. PENDING EVALUATIONS ALERT (Primary / High Priority)
-        if (pendingEvals.length > 0 && trial.publication_state !== 'published') {
+      ctxTournaments.forEach((tourn) => {
+        const tournTeams = teamsByTournament.get(tourn.id) || [];
+        const pendingTeams = tournTeams.filter((tm) => tm.status === 'registered');
+        if (pendingTeams.length > 0) {
+          const latest = pendingTeams[pendingTeams.length - 1];
           alerts.push({
-            id: `eval-${trial.id}`,
-            type: 'evaluation_pending',
-            title: `${pendingEvals.length} evaluation${pendingEvals.length === 1 ? '' : 's'} pending`,
-            subtitle: trial.title,
-            description: 'Review athlete evaluations before publishing results.',
-            trialId: trial.id,
-            targetFilter: 'pending',
-            badge: `${pendingEvals.length} PENDING`,
-            badgeColor: 'amber',
-            count: pendingEvals.length
+            id: `tourn-pending-teams-${tourn.id}`,
+            type: 'team_registered',
+            title: `${pendingTeams.length} new team${pendingTeams.length === 1 ? '' : 's'} registered`,
+            subtitle: tourn.title,
+            description: `Latest squad: ${latest.name} (${latest.department}) — review roster & approve.`,
+            tournamentId: tourn.id,
+            targetPanel: 'tournaments',
+            badge: `${pendingTeams.length} NEW TEAM${pendingTeams.length === 1 ? '' : 'S'}`,
+            badgeColor: 'lime',
+            count: pendingTeams.length
+          });
+        } else if (tournTeams.length > 0 && tourn.status === 'registration_open') {
+          const latest = tournTeams[tournTeams.length - 1];
+          alerts.push({
+            id: `tourn-teams-${tourn.id}`,
+            type: 'tournament_registration',
+            title: `${tournTeams.length}/${tourn.max_teams} teams registered`,
+            subtitle: tourn.title,
+            description: `Latest registered squad: ${latest.name} (${latest.department}).`,
+            tournamentId: tourn.id,
+            targetPanel: 'tournaments',
+            badge: 'SQUAD UPDATE',
+            badgeColor: 'cyan',
+            count: tournTeams.length
           });
         }
+      });
 
-        // 2. READY TO PUBLISH
-        if (trialRegs.length > 0 && pendingEvals.length === 0 && trial.publication_state !== 'published') {
-          alerts.push({
-            id: `publish-${trial.id}`,
-            type: 'ready_to_publish',
-            title: 'All evaluations complete',
-            subtitle: trial.title,
-            description: 'All registered candidates evaluated. Click to publish official results.',
-            trialId: trial.id,
-            targetFilter: 'selected',
-            badge: 'READY TO PUBLISH',
-            badgeColor: 'lime'
-          });
-        }
+      // Individual / Recent Tournament Registrations
+      if (ctxRegistrations.length > 0) {
+        const latestReg = ctxRegistrations[0];
+        alerts.push({
+          id: `reg-summary-${ctxRegistrations.length}`,
+          type: 'tournament_registration',
+          title: `${ctxRegistrations.length} tournament registration${ctxRegistrations.length === 1 ? '' : 's'}`,
+          subtitle: latestReg.tournament_title || 'Campus Tournament',
+          description: `Latest entry: ${latestReg.profile_name || latestReg.team_name || 'Athlete'} (${latestReg.registration_type}).`,
+          tournamentId: latestReg.tournament_id,
+          targetPanel: 'tournaments',
+          badge: 'REGISTRATION',
+          badgeColor: 'cyan',
+          count: ctxRegistrations.length
+        });
+      }
 
-        // 3. REGISTRATION DEADLINE APPROACHING (Calculated dynamically)
-        if (trial.registration_deadline_date && trial.publication_state !== 'published') {
-          const now = new Date();
-          now.setHours(0, 0, 0, 0);
-          const deadline = new Date(trial.registration_deadline_date);
-          deadline.setHours(0, 0, 0, 0);
-          const diffDays = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      // Live Matches in Progress
+      const liveMatches = ctxMatches.filter((m) => m.status === 'live');
+      if (liveMatches.length > 0) {
+        alerts.push({
+          id: `live-matches-${liveMatches.length}`,
+          type: 'tournament_registration',
+          title: `${liveMatches.length} live match${liveMatches.length === 1 ? '' : 'es'} in progress`,
+          subtitle: `${liveMatches[0].team1?.name || 'Team 1'} vs ${liveMatches[0].team2?.name || 'Team 2'}`,
+          description: 'Open the Live Score Console to update scores or finalize winners.',
+          tournamentId: liveMatches[0].tournament_id,
+          targetPanel: 'tournaments',
+          badge: 'LIVE',
+          badgeColor: 'amber',
+          count: liveMatches.length
+        });
+      }
 
-          if (diffDays >= 0 && diffDays <= 7) {
-            const label = diffDays === 0 ? 'Closes today' : diffDays === 1 ? 'Closes tomorrow' : `Closes in ${diffDays} days`;
+      // B. Selection Trials Alerts (when Supabase is configured)
+      const trialsData = trials.length > 0 ? trials : await selectionTrialsApi.getPublicTrials();
+      if (trialsData && trialsData.length > 0) {
+        const { data: regsData } = await supabase
+          .from('selection_registrations')
+          .select('id, selection_trial_id, evaluation_status, status');
+
+        const regsByTrial = new Map<string, any[]>();
+
+        (regsData || []).forEach((r: any) => {
+          const list = regsByTrial.get(r.selection_trial_id) || [];
+          list.push(r);
+          regsByTrial.set(r.selection_trial_id, list);
+        });
+
+        trialsData.forEach((trial) => {
+          const trialRegs = regsByTrial.get(trial.id) || [];
+          const pendingEvals = trialRegs.filter((r: any) => r.evaluation_status === 'pending');
+          const checkedIn = trialRegs.filter((r: any) => r.status === 'checked_in');
+          const notCheckedIn = trialRegs.filter((r: any) => r.status === 'registered');
+
+          // 1. PENDING EVALUATIONS ALERT (Primary / High Priority)
+          if (pendingEvals.length > 0 && trial.publication_state !== 'published') {
             alerts.push({
-              id: `deadline-${trial.id}`,
-              type: 'deadline_approaching',
-              title: `Registration deadline: ${label}`,
+              id: `eval-${trial.id}`,
+              type: 'evaluation_pending',
+              title: `${pendingEvals.length} evaluation${pendingEvals.length === 1 ? '' : 's'} pending`,
               subtitle: trial.title,
-              description: `Deadline date: ${trial.registration_deadline_date}. Review candidate roster and quotas.`,
+              description: 'Review athlete evaluations before publishing results.',
               trialId: trial.id,
-              targetFilter: 'all',
-              badge: label.toUpperCase(),
-              badgeColor: diffDays <= 1 ? 'amber' : 'cyan'
+              targetPanel: 'trials',
+              targetFilter: 'pending',
+              badge: `${pendingEvals.length} PENDING`,
+              badgeColor: 'amber',
+              count: pendingEvals.length
             });
           }
-        }
 
-        // 4. ATTENDANCE CHECK-IN ACTIVE
-        if (checkedIn.length > 0 && notCheckedIn.length > 0) {
-          alerts.push({
-            id: `checkin-${trial.id}`,
-            type: 'attendance_pending',
-            title: `${notCheckedIn.length} athlete${notCheckedIn.length === 1 ? '' : 's'} pending check-in`,
-            subtitle: trial.title,
-            description: `${checkedIn.length} checked in out of ${trialRegs.length} registered.`,
-            trialId: trial.id,
-            targetFilter: 'all',
-            targetStatusFilter: 'registered',
-            badge: 'CHECK-IN',
-            badgeColor: 'cyan',
-            count: notCheckedIn.length
-          });
-        }
-      });
+          // 2. READY TO PUBLISH
+          if (trialRegs.length > 0 && pendingEvals.length === 0 && trial.publication_state !== 'published') {
+            alerts.push({
+              id: `publish-${trial.id}`,
+              type: 'ready_to_publish',
+              title: 'All evaluations complete',
+              subtitle: trial.title,
+              description: 'All registered candidates evaluated. Click to publish official results.',
+              trialId: trial.id,
+              targetPanel: 'trials',
+              targetFilter: 'selected',
+              badge: 'READY TO PUBLISH',
+              badgeColor: 'lime'
+            });
+          }
 
-      setNotifications(alerts);
+          // 3. REGISTRATION DEADLINE APPROACHING
+          if (trial.registration_deadline_date && trial.publication_state !== 'published') {
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const deadline = new Date(trial.registration_deadline_date);
+            deadline.setHours(0, 0, 0, 0);
+            const diffDays = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+            if (diffDays >= 0 && diffDays <= 7) {
+              const label = diffDays === 0 ? 'Closes today' : diffDays === 1 ? 'Closes tomorrow' : `Closes in ${diffDays} days`;
+              alerts.push({
+                id: `deadline-${trial.id}`,
+                type: 'deadline_approaching',
+                title: `Registration deadline: ${label}`,
+                subtitle: trial.title,
+                description: `Deadline date: ${trial.registration_deadline_date}. Review candidate roster and quotas.`,
+                trialId: trial.id,
+                targetPanel: 'trials',
+                targetFilter: 'all',
+                badge: label.toUpperCase(),
+                badgeColor: diffDays <= 1 ? 'amber' : 'cyan'
+              });
+            }
+          }
+
+          // 4. ATTENDANCE CHECK-IN ACTIVE
+          if (checkedIn.length > 0 && notCheckedIn.length > 0) {
+            alerts.push({
+              id: `checkin-${trial.id}`,
+              type: 'attendance_pending',
+              title: `${notCheckedIn.length} athlete${notCheckedIn.length === 1 ? '' : 's'} pending check-in`,
+              subtitle: trial.title,
+              description: `${checkedIn.length} checked in out of ${trialRegs.length} registered.`,
+              trialId: trial.id,
+              targetPanel: 'trials',
+              targetFilter: 'all',
+              targetStatusFilter: 'registered',
+              badge: 'CHECK-IN',
+              badgeColor: 'cyan',
+              count: notCheckedIn.length
+            });
+          }
+        });
+      }
+
+      // C. Merge persisted activity feed from SportsClubContext (newest first)
+      const activityAlerts: AdminActionNotification[] = adminNotifications.map((n) => ({
+        id: n.id,
+        type: n.type,
+        title: n.title,
+        subtitle: n.subtitle,
+        description: n.description,
+        targetPanel: n.targetPanel,
+        badge: n.badge,
+        badgeColor: n.badgeColor,
+        created_at: n.created_at
+      }));
+
+      const visibleDynamicAlerts = alerts.filter((a) => !dismissedAlertIds.includes(a.id));
+      setNotifications([...activityAlerts, ...visibleDynamicAlerts]);
     } catch (err) {
       console.warn('Failed to load notifications:', err);
     }
   };
 
+  const handleClearAllNotifications = () => {
+    const currentIds = notifications.map((n) => n.id);
+    const nextDismissed = Array.from(new Set([...dismissedAlertIds, ...currentIds]));
+    setDismissedAlertIds(nextDismissed);
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem('svec_dismissed_admin_alerts', JSON.stringify(nextDismissed));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    clearAdminNotifications();
+    setNotifications([]);
+  };
+
   const handleNotificationClick = (item: AdminActionNotification) => {
+    setNotificationOpen(false);
+    if (item.targetPanel && item.targetPanel !== 'trials') {
+      setActivePanel(item.targetPanel);
+      return;
+    }
+
     setActivePanel('trials');
     if (item.trialId) {
       setSelectedTrialId(item.trialId);
@@ -376,7 +578,6 @@ export const AdminDashboard: React.FC = () => {
     } else {
       setStatusFilter('all');
     }
-    setNotificationOpen(false);
 
     // Smooth scroll to the trials roster table
     setTimeout(() => {
@@ -391,6 +592,8 @@ export const AdminDashboard: React.FC = () => {
     loadTrials();
     loadTournaments();
     loadNotifications();
+
+    if (!isSupabaseConfigured) return;
 
     // Live Real-Time Supabase WebSocket Subscriptions
     const channel = supabase
@@ -419,10 +622,8 @@ export const AdminDashboard: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (trials.length > 0) {
-      loadNotifications();
-    }
-  }, [trials]);
+    loadNotifications();
+  }, [trials, ctxTournaments, ctxTeams, ctxRegistrations, ctxMatches, adminNotifications, dismissedAlertIds]);
 
   useEffect(() => {
     if (selectedTrialId) {
@@ -595,6 +796,15 @@ export const AdminDashboard: React.FC = () => {
       });
 
       setStudentSuccess(`Student account for ${newStudentName} (${newStudentRoll.toUpperCase()}) created successfully.`);
+      pushAdminNotification({
+        type: 'student',
+        title: `New student provisioned: ${newStudentName.trim()}`,
+        subtitle: `${newStudentRoll.trim().toUpperCase()} · ${newStudentProgram} ${newStudentDept}`,
+        description: `${newStudentYear} Year · ${newStudentGender}`,
+        targetPanel: 'students',
+        badge: 'NEW STUDENT',
+        badgeColor: 'lime'
+      });
       setNewStudentRoll('');
       setNewStudentName('');
       setNewStudentEmail('');
@@ -642,6 +852,15 @@ export const AdminDashboard: React.FC = () => {
       });
       setEditingStudent(null);
       loadStudents();
+      pushAdminNotification({
+        type: 'student',
+        title: `Student updated: ${editName.trim()}`,
+        subtitle: editingStudent.student_id || editingStudent.email,
+        description: `${editProgram} ${editDept} · ${editIsActive ? 'Active' : 'Inactive'}`,
+        targetPanel: 'students',
+        badge: 'STUDENT',
+        badgeColor: 'cyan'
+      });
       setStudentSuccess(`Student account for ${editingStudent.student_id} updated successfully.`);
       setTimeout(() => setStudentSuccess(''), 4000);
     } catch (err: any) {
@@ -656,6 +875,15 @@ export const AdminDashboard: React.FC = () => {
       const nextStatus = student.is_active === false;
       await profilesApi.adminToggleStudentActive(student.id, nextStatus);
       loadStudents();
+      pushAdminNotification({
+        type: 'student',
+        title: `Account ${nextStatus ? 'activated' : 'deactivated'}`,
+        subtitle: `${student.full_name} (${student.student_id || student.email})`,
+        description: `Student portal access marked as ${nextStatus ? 'ACTIVE' : 'INACTIVE'}.`,
+        targetPanel: 'students',
+        badge: nextStatus ? 'ACTIVE' : 'INACTIVE',
+        badgeColor: nextStatus ? 'lime' : 'amber'
+      });
       setStudentSuccess(`Account ${student.student_id} marked as ${nextStatus ? 'ACTIVE' : 'INACTIVE'}.`);
       setTimeout(() => setStudentSuccess(''), 3000);
     } catch (err: any) {
@@ -667,6 +895,15 @@ export const AdminDashboard: React.FC = () => {
     try {
       await profilesApi.adminInitiatePasswordReset(student.id, student.email);
       setStudentSuccess(`Password reset initiated for ${student.full_name} (${student.student_id}).`);
+      pushAdminNotification({
+        type: 'student',
+        title: `Password reset: ${student.full_name}`,
+        subtitle: student.student_id || student.email,
+        description: 'Student will be prompted to set a new password on next sign-in.',
+        targetPanel: 'students',
+        badge: 'SECURITY',
+        badgeColor: 'amber'
+      });
       setTimeout(() => setStudentSuccess(''), 4000);
       loadStudents();
     } catch (err: any) {
@@ -674,30 +911,112 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleDeleteStudent = async (student: Profile) => {
+    const label = `${student.full_name} (${student.student_id || student.email})`;
+    if (!window.confirm(`Permanently delete student profile ${label}? This removes their profile and login account and cannot be undone.`)) {
+      return;
+    }
+
+    setStudentError('');
+    setStudentSuccess('');
+    try {
+      await profilesApi.adminDeleteStudent(student.id);
+      setStudentSuccess(`Deleted student profile ${label}.`);
+      pushAdminNotification({
+        type: 'student',
+        title: `Student deleted: ${student.full_name}`,
+        subtitle: student.student_id || student.email,
+        description: 'Student profile and authentication credentials were permanently removed.',
+        targetPanel: 'students',
+        badge: 'DELETED',
+        badgeColor: 'amber'
+      });
+      await loadStudents();
+      setTimeout(() => setStudentSuccess(''), 4000);
+    } catch (err: any) {
+      console.error('Failed to delete student:', err);
+      setStudentError(err.message || 'Failed to delete student profile.');
+    }
+  };
+
+  // Handle local photo upload for News / Student Achievements
+  const handleNewsPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file (JPG, PNG, WebP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setNewsCover(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Publish News
   const handlePublishNews = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newsTitle.trim() || !newsSummary.trim()) return;
 
-    try {
-      await newsApi.create({
-        title: newsTitle.trim(),
-        summary: newsSummary.trim(),
-        content: newsContent.trim() || newsSummary.trim(),
-        category: newsCategory,
-        cover_image: newsCover.trim() || 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=800&auto=format&fit=crop&q=80',
-        featured: true,
-        author_name: currentUser?.full_name || 'Athletics Committee'
-      });
+    const payload = {
+      title: newsTitle.trim(),
+      summary: newsSummary.trim(),
+      content: newsContent.trim() || newsSummary.trim(),
+      category: newsCategory,
+      cover_image:
+        newsCover.trim() ||
+        'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=800&auto=format&fit=crop&q=80',
+      featured: true,
+      author_name: currentUser?.full_name || 'Athletics Committee'
+    };
 
-      setNewsSuccess('Circular / News published successfully to public portal!');
+    try {
+      await publishUpdate(payload);
+      if (isSupabaseConfigured) {
+        await newsApi.create(payload);
+      }
+
+      setNewsSuccess('News / Achievement published to the public portal!');
       setNewsTitle('');
       setNewsSummary('');
       setNewsContent('');
+      setNewsCover('');
       setTimeout(() => setNewsSuccess(''), 4000);
     } catch (err: any) {
       alert(`News publishing failed: ${err.message}`);
     }
+  };
+
+  // Handle Certificate Template PDF Upload (used for all future certificate generation)
+  const handleCertTemplateUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf') {
+      alert('Please upload a valid PDF template file (.pdf).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const saved = saveCertificateTemplate({ name: file.name, dataUrl: reader.result });
+        setCertTemplate(saved);
+        pushAdminNotification({
+          type: 'certificate',
+          title: `Certificate template updated: ${file.name}`,
+          subtitle: 'Certificate Automation',
+          description: 'All newly generated certificates will use this PDF template.',
+          targetPanel: 'certificates',
+          badge: 'TEMPLATE',
+          badgeColor: 'lime'
+        });
+        setCertSuccess(`Active certificate template updated to "${file.name}".`);
+        setTimeout(() => setCertSuccess(''), 4000);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   // Issue Certificate
@@ -709,22 +1028,42 @@ export const AdminDashboard: React.FC = () => {
     }
 
     try {
+      const matchedStudent = certRollNo.trim()
+        ? studentsList.find(
+            (s) =>
+              (s.student_id || '').toUpperCase() === certRollNo.trim().toUpperCase()
+          )
+        : undefined;
       const certNo = `SVEC-CERT-${Date.now().toString().slice(-6)}`;
-      const cert = await certificatesApi.issueCertificate({
+      const certPayload = {
         certificate_no: certNo,
-        profile_id: currentUser?.id || 'a0000000-0000-0000-0000-000000000001',
+        profile_id: matchedStudent?.id || currentUser?.id || 'a0000000-0000-0000-0000-000000000001',
         athlete_name: certAthlete.trim(),
+        roll_no: certRollNo.trim() ? certRollNo.trim().toUpperCase() : undefined,
         tournament_id: 't0000000-0000-0000-0000-000000000001',
         tournament_title: certTourn.trim(),
         sport_name: certSport.trim(),
         rank_achieved: certRank,
         issue_date: new Date().toISOString().split('T')[0],
-        status: 'issued'
-      });
+        status: 'issued' as const
+      };
 
-      downloadCertificatePdf(cert);
-      setCertSuccess(`Issued ${cert.certificate_no} for ${certAthlete}! PDF downloaded.`);
+      const cert = isSupabaseConfigured
+        ? await certificatesApi.issueCertificate(certPayload)
+        : issueLocalCertificate(certPayload);
+
+      if (isSupabaseConfigured) {
+        issueLocalCertificate(certPayload);
+      }
+
+      await downloadCertificatePdf(cert);
+      setCertSuccess(
+        certTemplate
+          ? `Generated ${cert.certificate_no} for ${certAthlete} using template "${certTemplate.name}"!`
+          : `Issued ${cert.certificate_no} for ${certAthlete}! PDF downloaded.`
+      );
       setCertAthlete('');
+      setCertRollNo('');
       setTimeout(() => setCertSuccess(''), 4000);
     } catch (err: any) {
       alert(`Certificate issue failed: ${err.message}`);
@@ -847,151 +1186,34 @@ export const AdminDashboard: React.FC = () => {
 
         {/* Middle: Navigation Items */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto no-scrollbar">
-          
-          {/* Selection Trials */}
-          <button
-            onClick={() => { setActivePanel('trials'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'trials'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <UserCheck className="w-4 h-4 shrink-0" />
-            <span>Selection Trials</span>
-          </button>
-
-          {/* Tournaments */}
-          <button
-            onClick={() => { setActivePanel('tournaments'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'tournaments'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <Trophy className="w-4 h-4 shrink-0" />
-            <span>Tournaments</span>
-          </button>
-
-          {/* News & Circulars */}
-          <button
-            onClick={() => { setActivePanel('news'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'news'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <Newspaper className="w-4 h-4 shrink-0" />
-            <span>News & Circulars</span>
-          </button>
-
-          {/* Certificates */}
-          <button
-            onClick={() => { setActivePanel('certificates'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'certificates'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <Award className="w-4 h-4 shrink-0" />
-            <span>Certificates</span>
-          </button>
-
-          {/* Student Accounts */}
-          <button
-            onClick={() => { setActivePanel('students'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'students'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <UserPlus className="w-4 h-4 shrink-0" />
-            <span>Student Accounts</span>
-          </button>
-
-          {/* Sports & Facilities */}
-          <button
-            onClick={() => { setActivePanel('sports'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'sports'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <Activity className="w-4 h-4 shrink-0" />
-            <span>Sports & Facilities</span>
-          </button>
-
-          {/* Events & Calendar */}
-          <button
-            onClick={() => { setActivePanel('events'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'events'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <Calendar className="w-4 h-4 shrink-0" />
-            <span>Events & Calendar</span>
-          </button>
-
-          {/* Rankings & Campus Cup */}
-          <button
-            onClick={() => { setActivePanel('rankings'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'rankings'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <BarChart2 className="w-4 h-4 shrink-0" />
-            <span>Rankings & Campus Cup</span>
-          </button>
-
-          {/* Audit Logs */}
-          <button
-            onClick={() => { setActivePanel('audit'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'audit'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Audit Logs</span>
-          </button>
-
-          {/* Account & Security Settings */}
-          <button
-            onClick={() => { setActivePanel('account'); setMobileMenuOpen(false); }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
-              activePanel === 'account'
-                ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
-                : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
-            }`}
-          >
-            <Key className="w-4 h-4 shrink-0" />
-            <span>Account & Security</span>
-          </button>
-
+          {([
+            { id: 'trials', label: 'Selection Trials' },
+            { id: 'tournaments', label: 'Tournaments' },
+            { id: 'news', label: 'News & Circulars' },
+            { id: 'certificates', label: 'Certificates' },
+            { id: 'students', label: 'Student Accounts' },
+            { id: 'sports', label: 'Sports & Facilities' },
+            { id: 'events', label: 'Events & Calendar' },
+            { id: 'rankings', label: 'Rankings & Campus Cup' },
+            { id: 'audit', label: 'Audit Logs' },
+            { id: 'account', label: 'Account & Security' },
+          ] as const).map((item) => (
+            <button
+              key={item.id}
+              onClick={() => { setActivePanel(item.id); setMobileMenuOpen(false); }}
+              className={`w-full flex items-center px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${
+                activePanel === item.id
+                  ? 'bg-[#B8FF3D] text-[#070A0F] font-bold shadow-md shadow-[#B8FF3D]/15'
+                  : 'text-[#8B95A7] hover:text-[#F5F7FA] hover:bg-[#121824]'
+              }`}
+            >
+              <span>{item.label}</span>
+            </button>
+          ))}
         </nav>
 
-        {/* Bottom: Athletic Silhouette & College Designation */}
-        <div className="p-4 border-t border-[#161F30]/60 relative overflow-hidden bg-gradient-to-t from-[#06090E] to-transparent">
-          
-          {/* Official athletic runners silhouette graphic */}
-          <div className="rounded-xl overflow-hidden mb-3 bg-[#0A1423]/40">
-            <img 
-              src="/admin-runners.png" 
-              alt="Athletics Silhouette" 
-              className="w-full h-auto object-cover select-none pointer-events-none block" 
-            />
-          </div>
-
+        {/* Bottom: Compact College Designation */}
+        <div className="px-4 py-3 border-t border-[#161F30]/60 shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-0.5 h-6 bg-[#B8FF3D] rounded-full shrink-0" />
             <div className="text-[10px] leading-tight text-[#8B95A7]">
@@ -1011,27 +1233,24 @@ export const AdminDashboard: React.FC = () => {
         {/* Top Admin Header Bar */}
         <header className="sticky top-0 z-30 h-16 bg-[#080D16]/95 backdrop-blur-md border-b border-[#161F30] px-4 sm:px-6 flex items-center justify-between gap-4">
           
-          {/* Left: Hamburger & Brand Title */}
-          <div className="flex items-center gap-3">
+          {/* Left: Mobile Hamburger & Brand Title (hidden on desktop since sidebar already shows it) */}
+          <div className="flex items-center gap-3 lg:hidden">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="p-1.5 rounded-lg bg-[#0E1420] border border-[#1E293B] text-[#8B95A7] hover:text-[#F5F7FA] lg:hidden"
+              className="p-1.5 rounded-lg bg-[#0E1420] border border-[#1E293B] text-[#8B95A7] hover:text-[#F5F7FA]"
             >
               <Menu className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <img 
                 src="/svec-logo.png" 
                 alt="SVEC Logo" 
-                className="w-7 h-7 object-contain rounded" 
+                className="w-6 h-6 object-contain rounded" 
               />
               <div className="leading-tight">
-                <div className="font-heading font-black text-xs sm:text-sm text-[#F5F7FA] tracking-wide">
+                <div className="font-heading font-black text-xs text-[#F5F7FA] tracking-wide">
                   Sri Vasavi Sports Club
-                </div>
-                <div className="text-[10px] text-[#8B95A7]">
-                  Athletic Operations Console
                 </div>
               </div>
             </div>
@@ -1091,19 +1310,19 @@ export const AdminDashboard: React.FC = () => {
                     <div className="p-3.5 px-4 flex items-center justify-between bg-[#080D16]/90 backdrop-blur-md">
                       <div className="flex items-center gap-2">
                         <span className="font-heading font-black text-xs text-[#F5F7FA] tracking-wide uppercase">
-                          Action Required
+                          Notifications
                         </span>
                         {notifications.length > 0 && (
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#B8FF3D]/15 text-[#B8FF3D] border border-[#B8FF3D]/30 uppercase">
-                            {notifications.length} Pending
+                            {notifications.length} Updates
                           </span>
                         )}
                       </div>
 
                       {notifications.length > 0 && (
                         <button
-                          onClick={() => setNotifications([])}
-                          className="text-[11px] text-[#8B95A7] hover:text-[#CBD5E1] transition-colors cursor-pointer"
+                          onClick={handleClearAllNotifications}
+                          className="px-2 py-1 rounded-lg bg-[#121824] border border-[#1E293B] text-[11px] font-semibold text-[#CBD5E1] hover:text-[#FF6B6B] hover:border-[#FF3B30]/40 transition-colors cursor-pointer"
                         >
                           Clear all
                         </button>
@@ -1170,7 +1389,19 @@ export const AdminDashboard: React.FC = () => {
                               </p>
 
                               <div className="pt-1 flex items-center gap-1 text-[10px] font-bold text-[#B8FF3D]">
-                                <span>Go to Selection Trials</span>
+                                <span>
+                                  {item.targetPanel === 'tournaments'
+                                    ? 'Go to Tournaments'
+                                    : item.targetPanel === 'sports'
+                                      ? 'Go to Sports & Facilities'
+                                      : item.targetPanel === 'news'
+                                        ? 'Go to News & Circulars'
+                                        : item.targetPanel === 'students'
+                                          ? 'Go to Student Accounts'
+                                          : item.targetPanel === 'certificates'
+                                            ? 'Go to Certificates'
+                                            : 'Go to Selection Trials'}
+                                </span>
                                 <span className="group-hover:translate-x-0.5 transition-transform">→</span>
                               </div>
                             </div>
@@ -1182,24 +1413,6 @@ export const AdminDashboard: React.FC = () => {
                 </>
               )}
             </div>
-
-            {/* Authenticated Coach & Admin Identity */}
-            <button
-              onClick={() => setActivePanel('account')}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0E1420] hover:bg-[#151D2D] border border-[#1E293B] hover:border-[#00F0FF]/40 text-left transition-all cursor-pointer"
-              title="Manage Username & Password Settings"
-            >
-              <div className="w-6 h-6 rounded-full bg-[#00F0FF] text-[#070A0F] font-black text-xs flex items-center justify-center shrink-0">
-                {currentUser?.full_name?.charAt(0) || 'C'}
-              </div>
-              <span className="hidden sm:inline text-xs font-semibold text-[#F5F7FA]">
-                {currentUser?.full_name || 'Coach & Administrator'}
-              </span>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#00F0FF]/20 text-[#00F0FF] border border-[#00F0FF]/30 tracking-wider">
-                COACH & ADMIN
-              </span>
-              <Key className="w-3 h-3 text-[#8B95A7] hidden sm:block" />
-            </button>
 
             {/* Public Portal Button */}
             <Link
@@ -1249,14 +1462,6 @@ export const AdminDashboard: React.FC = () => {
 
                 <div className="flex items-center gap-2.5">
                   <button
-                    onClick={() => navigate('/admin/scan')}
-                    className="px-3.5 py-2 rounded-xl bg-[#0E1420] hover:bg-[#151D2D] border border-[#1E293B] hover:border-[#B8FF3D]/40 text-xs font-semibold text-[#F5F7FA] flex items-center gap-2 transition-all cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5 text-[#B8FF3D]" />
-                    <span>Camera Scanner</span>
-                  </button>
-
-                  <button
                     onClick={handleExportCsv}
                     className="px-3.5 py-2 rounded-xl bg-[#0E1420] hover:bg-[#151D2D] border border-[#1E293B] hover:border-[#B8FF3D]/40 text-xs font-semibold text-[#F5F7FA] flex items-center gap-2 transition-all cursor-pointer"
                   >
@@ -1270,13 +1475,8 @@ export const AdminDashboard: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 
                 {/* Card 1: Active Trial */}
-                <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4.5 flex flex-col justify-between space-y-3 shadow-lg shadow-black/20">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                      <Calendar className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs font-bold text-[#CBD5E1]">Active Trial</span>
-                  </div>
+                <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-sm">
+                  <span className="text-xs font-bold text-[#CBD5E1]">Active Trial</span>
 
                   <div>
                     <select
@@ -1284,16 +1484,19 @@ export const AdminDashboard: React.FC = () => {
                       onChange={(e) => setSelectedTrialId(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] hover:border-[#B8FF3D]/40 text-xs font-medium text-[#F5F7FA] focus:outline-none cursor-pointer transition-colors"
                     >
-                      {trials.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.title}
-                        </option>
-                      ))}
+                      {trials.length === 0 ? (
+                        <option value="">No active trials available</option>
+                      ) : (
+                        trials.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.title}
+                          </option>
+                        ))
+                      )}
                     </select>
                   </div>
 
                   <div className="pt-2 border-t border-[#161F30]/60 flex items-center gap-2 text-xs text-[#8B95A7]">
-                    <FileText className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                     <span className="truncate font-mono text-[11px]">
                       {selectedTrial?.circular_ref || 'Official SVEC Circular'}
                     </span>
@@ -1311,14 +1514,9 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* Card 2: Trial Status */}
-                <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4.5 flex flex-col justify-between space-y-3 shadow-lg shadow-black/20">
+                <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
-                        <AlertCircle className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs font-bold text-[#CBD5E1]">Trial Status</span>
-                    </div>
+                    <span className="text-xs font-bold text-[#CBD5E1]">Trial Status</span>
 
                     <span className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
                       selectedTrial?.publication_state === 'published'
@@ -1330,10 +1528,9 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex items-center justify-between text-xs py-1">
-                    <div className="flex items-center gap-1.5 text-[#8B95A7]">
-                      <Calendar className="w-3.5 h-3.5 text-[#64748B]" />
-                      <span>Deadline</span>
-                      <span className="font-semibold text-[#F5F7FA] ml-1">
+                    <div className="text-[#8B95A7]">
+                      <span>Deadline: </span>
+                      <span className="font-semibold text-[#F5F7FA]">
                         {selectedTrial?.registration_deadline_date || 'Ongoing'}
                       </span>
                     </div>
@@ -1347,10 +1544,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="pt-2 border-t border-[#161F30]/60 flex items-center justify-between text-xs text-[#8B95A7]">
-                    <div className="flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#64748B]" />
-                      <span>Results Published</span>
-                    </div>
+                    <span>Results Published</span>
 
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                       selectedTrial?.publication_state === 'published'
@@ -1363,13 +1557,8 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* Card 3: Registered Athletes */}
-                <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4.5 flex flex-col justify-between space-y-2 shadow-lg shadow-black/20">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs font-bold text-[#CBD5E1]">Registered Athletes</span>
-                  </div>
+                <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4 flex flex-col justify-between space-y-2 shadow-sm">
+                  <span className="text-xs font-bold text-[#CBD5E1]">Registered Athletes</span>
 
                   <div className="font-heading font-black text-3xl text-[#F5F7FA]">
                     {roster.length}
@@ -1399,15 +1588,10 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Athlete Check-In Card */}
-              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4.5 space-y-3 shadow-lg shadow-black/20">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                    <QrCode className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-[#F5F7FA]">Athlete Check-In</h3>
-                    <p className="text-xs text-[#8B95A7]">Scan student ID card QR or enter roll number to record attendance.</p>
-                  </div>
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4 space-y-3 shadow-sm">
+                <div>
+                  <h3 className="font-bold text-sm text-[#F5F7FA]">Athlete Check-In</h3>
+                  <p className="text-xs text-[#8B95A7]">Scan student ID card QR or enter roll number to record attendance.</p>
                 </div>
 
                 {checkInFeedback && (
@@ -1687,35 +1871,7 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {/* PANEL 2: TOURNAMENTS */}
-          {activePanel === 'tournaments' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-heading font-black text-[#F5F7FA]">Inter-Department Tournaments</h2>
-                  <p className="text-xs text-[#8B95A7]">Official athletic championships, knockout fixtures and team squads.</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {tournaments.map(t => (
-                  <div key={t.id} className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#B8FF3D]/15 text-[#B8FF3D] border border-[#B8FF3D]/30 uppercase">
-                        {t.status}
-                      </span>
-                      <span className="text-xs text-[#8B95A7]">{t.sport_name}</span>
-                    </div>
-                    <h3 className="font-bold text-sm text-[#F5F7FA]">{t.title}</h3>
-                    <p className="text-xs text-[#8B95A7] line-clamp-2">{t.rules}</p>
-                    <div className="text-[11px] text-[#64748B] flex items-center justify-between pt-2 border-t border-[#161F30]">
-                      <span>{t.current_teams_count} / {t.max_teams} Teams</span>
-                      <span>Format: {t.format}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {activePanel === 'tournaments' && <TournamentManager />}
 
           {/* PANEL 3: NEWS & CIRCULARS */}
           {activePanel === 'news' && (
@@ -1748,7 +1904,7 @@ export const AdminDashboard: React.FC = () => {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[#8B95A7] font-medium mb-1">Category</label>
                     <select
@@ -1756,24 +1912,63 @@ export const AdminDashboard: React.FC = () => {
                       onChange={(e) => setNewsCategory(e.target.value as any)}
                       className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
                     >
+                      <option value="Achievement">Student Achievement / Selection (e.g. JNTU)</option>
                       <option value="Trials">Selection Trials</option>
                       <option value="Tournament">Tournament</option>
                       <option value="Campus Cup">Campus Cup</option>
-                      <option value="Facility">Facility & Infrastructure</option>
+                      <option value="Facility">Facility &amp; Infrastructure</option>
                       <option value="General">General Notice</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[#8B95A7] font-medium mb-1">Cover Image URL</label>
-                    <input
-                      type="url"
-                      value={newsCover}
-                      onChange={(e) => setNewsCover(e.target.value)}
-                      placeholder="https://images.unsplash.com/..."
-                      className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
-                    />
+                    <label className="block text-[#8B95A7] font-medium mb-1">
+                      Student / Cover Photo (URL or Upload)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newsCover.startsWith('data:') ? '' : newsCover}
+                        onChange={(e) => setNewsCover(e.target.value)}
+                        placeholder={
+                          newsCover.startsWith('data:')
+                            ? 'Uploaded photo attached'
+                            : 'https://... or upload →'
+                        }
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none focus:border-[#B8FF3D]"
+                      />
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#121824] hover:bg-[#192234] border border-[#1E293B] hover:border-[#B8FF3D]/40 text-xs font-semibold text-[#B8FF3D] cursor-pointer shrink-0">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleNewsPhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
+
+                {newsCover && (
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#080D16] border border-[#1E293B]">
+                    <img
+                      src={newsCover}
+                      alt="News preview"
+                      className="w-14 h-14 rounded-lg object-cover shrink-0 border border-[#1E293B]"
+                    />
+                    <div className="flex-1 min-w-0 text-[11px] text-[#8B95A7] truncate">
+                      {newsCover.startsWith('data:') ? 'Uploaded photo ready to publish' : newsCover}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNewsCover('')}
+                      className="px-2.5 py-1 rounded-lg border border-[#1E293B] text-[11px] text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-[#8B95A7] font-medium mb-1">Executive Summary *</label>
@@ -1811,79 +2006,187 @@ export const AdminDashboard: React.FC = () => {
 
           {/* PANEL 4: CERTIFICATES */}
           {activePanel === 'certificates' && (
-            <div className="max-w-2xl mx-auto bg-[#0B101D] border border-[#192338] rounded-2xl p-5 space-y-4">
-              <div>
-                <h2 className="text-base font-heading font-black text-[#F5F7FA] flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#B8FF3D]" />
-                  <span>Issue Cryptographically Verifiable Athletic Certificate</span>
-                </h2>
-                <p className="text-xs text-[#8B95A7] mt-0.5">Generate tamper-proof achievement certificates with verification QR codes.</p>
+            <div className="max-w-3xl mx-auto space-y-5">
+              {/* Active Certificate Template PDF Card */}
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-heading font-black text-[#F5F7FA]">
+                      Certificate Template PDF
+                    </h3>
+                    <p className="text-xs text-[#8B95A7] mt-0.5">
+                      Upload a blank certificate PDF template. The system will automatically induce the athlete name, roll number, sport, and rank onto this template for every generated certificate.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#B8FF3D] hover:bg-[#a3eb2d] text-[#070A0F] font-bold text-xs cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{certTemplate ? 'Replace Template PDF' : 'Upload Template PDF'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        onChange={handleCertTemplateUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {certTemplate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearCertificateTemplate();
+                          setCertTemplate(null);
+                          setCertSuccess('Reset to built-in default certificate design.');
+                          setTimeout(() => setCertSuccess(''), 3000);
+                        }}
+                        className="px-3 py-2 rounded-xl border border-[#1E293B] text-xs text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                      >
+                        Reset Default
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs font-mono flex items-center justify-between">
+                  <span className="text-[#8B95A7]">Active Template:</span>
+                  <span className="text-[#B8FF3D] font-bold truncate ml-2">
+                    {certTemplate ? certTemplate.name : 'Default Built-in SVEC Design'}
+                  </span>
+                </div>
               </div>
 
-              {certSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{certSuccess}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleIssueCert} className="space-y-3 text-xs">
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-5 space-y-4">
                 <div>
-                  <label className="block text-[#8B95A7] font-medium mb-1">Athlete Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={certAthlete}
-                    onChange={(e) => setCertAthlete(e.target.value)}
-                    placeholder="e.g. K. Rajesh"
-                    className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none focus:border-[#B8FF3D]"
-                  />
+                  <h2 className="text-base font-heading font-black text-[#F5F7FA] flex items-center gap-2">
+                    <Award className="w-4 h-4 text-[#B8FF3D]" />
+                    <span>Issue Cryptographically Verifiable Athletic Certificate</span>
+                  </h2>
+                  <p className="text-xs text-[#8B95A7] mt-0.5">
+                    Enter athlete details to generate the personalized PDF using the active template.
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[#8B95A7] font-medium mb-1">Tournament Title</label>
-                    <input
-                      type="text"
-                      value={certTourn}
-                      onChange={(e) => setCertTourn(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
-                    />
+                {certSuccess && (
+                  <div className="p-3 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{certSuccess}</span>
                   </div>
-                  <div>
-                    <label className="block text-[#8B95A7] font-medium mb-1">Sport Name</label>
-                    <input
-                      type="text"
-                      value={certSport}
-                      onChange={(e) => setCertSport(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
-                    />
-                  </div>
-                </div>
+                )}
 
-                <div>
-                  <label className="block text-[#8B95A7] font-medium mb-1">Rank / Achievement</label>
-                  <select
-                    value={certRank}
-                    onChange={(e) => setCertRank(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
+                <form onSubmit={handleIssueCert} className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[#8B95A7] font-medium mb-1">Athlete Full Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={certAthlete}
+                        onChange={(e) => setCertAthlete(e.target.value)}
+                        placeholder="e.g. K. Rajesh"
+                        className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none focus:border-[#B8FF3D]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[#8B95A7] font-medium mb-1">Student Roll No</label>
+                      <input
+                        type="text"
+                        value={certRollNo}
+                        onChange={(e) => setCertRollNo(e.target.value.toUpperCase())}
+                        placeholder="e.g. 24A81A0501"
+                        className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs font-mono text-[#F5F7FA] focus:outline-none focus:border-[#B8FF3D]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[#8B95A7] font-medium mb-1">Tournament Title</label>
+                      <input
+                        type="text"
+                        value={certTourn}
+                        onChange={(e) => setCertTourn(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[#8B95A7] font-medium mb-1">Sport Name</label>
+                      <input
+                        type="text"
+                        value={certSport}
+                        onChange={(e) => setCertSport(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[#8B95A7] font-medium mb-1">Rank / Achievement</label>
+                    <select
+                      value={certRank}
+                      onChange={(e) => setCertRank(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-xs text-[#F5F7FA] focus:outline-none"
+                    >
+                      <option value="Winner / Gold Medal">Winner / Gold Medal</option>
+                      <option value="Runners-up / Silver Medal">Runners-up / Silver Medal</option>
+                      <option value="Second Runners-up / Bronze Medal">Second Runners-up / Bronze Medal</option>
+                      <option value="Certificate of Merit">Certificate of Merit</option>
+                      <option value="Official Participation">Official Participation</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-[#B8FF3D] hover:bg-[#a3eb2d] text-[#070A0F] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all"
                   >
-                    <option value="Winner / Gold Medal">Winner / Gold Medal</option>
-                    <option value="Runners-up / Silver Medal">Runners-up / Silver Medal</option>
-                    <option value="Second Runners-up / Bronze Medal">Second Runners-up / Bronze Medal</option>
-                    <option value="Certificate of Merit">Certificate of Merit</option>
-                    <option value="Official Participation">Official Participation</option>
-                  </select>
-                </div>
+                    <Award className="w-3.5 h-3.5" />
+                    <span>GENERATE &amp; DOWNLOAD VERIFIABLE CERTIFICATE PDF</span>
+                  </button>
+                </form>
+              </div>
 
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#B8FF3D] hover:bg-[#a3eb2d] text-[#070A0F] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all"
-                >
-                  <Award className="w-3.5 h-3.5" />
-                  <span>GENERATE & DOWNLOAD VERIFIABLE CERTIFICATE PDF</span>
-                </button>
-              </form>
+              {/* Issued Certificates List */}
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl divide-y divide-[#161F30]">
+                <div className="px-5 py-3 flex items-center justify-between text-xs font-bold text-[#CBD5E1]">
+                  <span>Issued Certificates ({ctxCertificates.length})</span>
+                </div>
+                {ctxCertificates.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-[#64748B]">
+                    No certificates issued yet.
+                  </div>
+                ) : (
+                  ctxCertificates.map((c) => (
+                    <div key={c.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#F5F7FA] truncate">
+                          {c.athlete_name}
+                          {c.roll_no ? ` (${c.roll_no})` : ''} ·{' '}
+                          <span className="text-[#B8FF3D]">{c.rank_achieved}</span>
+                        </div>
+                        <div className="text-[11px] font-mono text-[#8B95A7] truncate">
+                          {c.certificate_no} · {c.tournament_title} ({c.sport_name})
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => downloadCertificatePdf(c)}
+                          className="px-3 py-1.5 rounded-lg bg-[#121824] border border-[#1E293B] text-[#B8FF3D] font-semibold cursor-pointer"
+                        >
+                          Download PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteCertificate(c.id)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#1E293B] text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           )}
 
@@ -2095,6 +2398,13 @@ export const AdminDashboard: React.FC = () => {
                                       >
                                         <Key className="w-3.5 h-3.5" />
                                       </button>
+                                      <button
+                                        onClick={() => handleDeleteStudent(s)}
+                                        title="Delete student profile"
+                                        className="p-1.5 rounded-lg bg-[#121824] hover:bg-rose-500/15 border border-[#1E293B] text-[#8B95A7] hover:text-rose-400 hover:border-rose-500/40 transition-colors cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
                                     </div>
                                   </td>
                                 </tr>
@@ -2127,7 +2437,7 @@ export const AdminDashboard: React.FC = () => {
                         STUDENT IDENTITY
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[#8B95A7] font-medium mb-1">Student Roll Number *</label>
                           <input
@@ -2153,7 +2463,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                           <label className="block text-[#8B95A7] font-medium mb-1">Program *</label>
                           <select
@@ -2210,7 +2520,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[#8B95A7] font-medium mb-1">Gender *</label>
                           <select
@@ -2270,11 +2580,10 @@ export const AdminDashboard: React.FC = () => {
                         ACCOUNT CREDENTIALS
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[#8B95A7] font-medium mb-1">Initial Password</label>
-                          <input
-                            type="password"
+                          <PasswordInput
                             value={newStudentPassword}
                             onChange={(e) => setNewStudentPassword(e.target.value)}
                             placeholder="Defaults to Vasavi@<RollNo>"
@@ -2283,8 +2592,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                         <div>
                           <label className="block text-[#8B95A7] font-medium mb-1">Confirm Initial Password</label>
-                          <input
-                            type="password"
+                          <PasswordInput
                             value={newStudentConfirmPassword}
                             onChange={(e) => setNewStudentConfirmPassword(e.target.value)}
                             placeholder="Re-enter initial password"
@@ -2348,7 +2656,7 @@ export const AdminDashboard: React.FC = () => {
                         />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div>
                           <label className="block text-[#8B95A7] font-medium mb-1">Program</label>
                           <select
@@ -2452,74 +2760,456 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {/* PANEL 6: SPORTS & FACILITIES */}
-          {activePanel === 'sports' && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-heading font-black text-[#F5F7FA]">Sports & Athletic Facilities</h2>
-                <p className="text-xs text-[#8B95A7]">The 20 official SVEC sports offerings, rules and equipment specifications.</p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
-                {[
-                  'Shuttle Badminton', 'Kho-Kho', 'Yoga', 'Basketball', 'Handball',
-                  'Netball', 'Fencing', 'Taekwondo', 'Self-Defence', 'Table Tennis',
-                  'Ball Badminton', 'Chess', 'Cricket', 'Volleyball', 'Kabaddi',
-                  'Football', 'Athletics', 'Archery', 'Gymnasium', 'Open Gym'
-                ].map((sport, i) => (
-                  <div key={i} className="bg-[#0B101D] border border-[#192338] rounded-xl p-3.5 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-[#080D16] border border-[#1E293B] flex items-center justify-center text-[#B8FF3D] shrink-0 font-bold text-xs">
-                      {i + 1}
-                    </div>
-                    <div>
-                      <div className="font-semibold text-xs text-[#F5F7FA]">{sport}</div>
-                      <div className="text-[10px] text-[#64748B]">Official SVEC Discipline</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {activePanel === 'sports' && <SportsManager />}
 
           {/* PANEL 7: EVENTS & CALENDAR */}
           {activePanel === 'events' && (
-            <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-5 space-y-3">
-              <h2 className="text-base font-heading font-black text-[#F5F7FA]">Master Athletic Events Schedule</h2>
-              <p className="text-xs text-[#8B95A7]">Collegiate athletic events, tournament rounds, and varsity trials fixtures.</p>
-              <div className="p-8 text-center text-xs text-[#64748B]">
-                Calendar fixtures are synchronized with selection trials and campus tournaments.
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-xl font-heading font-black text-[#F5F7FA]">
+                  Master Athletic Events Schedule
+                </h2>
+                <p className="text-xs text-[#8B95A7]">
+                  Schedule collegiate events, trials, and match fixtures across campus venues.
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!eventTitle.trim()) return;
+                  createClubEvent({
+                    title: eventTitle.trim(),
+                    description: eventDesc.trim() || 'Official SVEC Athletics event.',
+                    event_type: eventType,
+                    sport_name: eventSport,
+                    venue_name: eventVenue.trim() || 'Main Campus Arena',
+                    start_time: new Date(eventStart).toISOString(),
+                    end_time: new Date(new Date(eventStart).getTime() + 7200000).toISOString(),
+                    is_active: true
+                  });
+                  setEventTitle('');
+                  setEventDesc('');
+                }}
+                className="bg-[#0B101D] border border-[#192338] rounded-2xl p-4 space-y-3 text-xs"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={eventTitle}
+                    onChange={(e) => setEventTitle(e.target.value)}
+                    placeholder="Event Title *"
+                    className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA] focus:outline-none focus:border-[#B8FF3D]"
+                  />
+                  <select
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value as ClubEvent['event_type'])}
+                    className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                  >
+                    <option value="tournament">Tournament</option>
+                    <option value="trials">Selection Trials</option>
+                    <option value="practice">Practice Session</option>
+                    <option value="championship">Championship</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={eventSport}
+                    onChange={(e) => setEventSport(e.target.value)}
+                    placeholder="Sport (e.g. Cricket)"
+                    className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                  />
+                  <input
+                    type="datetime-local"
+                    value={eventStart}
+                    onChange={(e) => setEventStart(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    value={eventVenue}
+                    onChange={(e) => setEventVenue(e.target.value)}
+                    placeholder="Venue"
+                    className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                  />
+                  <input
+                    type="text"
+                    value={eventDesc}
+                    onChange={(e) => setEventDesc(e.target.value)}
+                    placeholder="Short notes / instructions"
+                    className="px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-[#B8FF3D] text-[#070A0F] font-bold cursor-pointer"
+                  >
+                    + Add Event
+                  </button>
+                </div>
+              </form>
+
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl divide-y divide-[#161F30]">
+                {ctxEvents.length === 0 && ctxTournaments.length === 0 && trials.length === 0 && ctxMatches.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#64748B]">
+                    No events, trials, or tournaments scheduled yet.
+                  </div>
+                ) : (
+                  <>
+                    {/* Custom / Manually Scheduled Events */}
+                    {ctxEvents.map((ev) => (
+                      <div key={ev.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-[#B8FF3D]/15 text-[#B8FF3D] text-[10px] font-mono uppercase font-bold">
+                              {ev.event_type}
+                            </span>
+                            <span className="font-bold text-[#F5F7FA]">{ev.title}</span>
+                          </div>
+                          <div className="text-[11px] text-[#8B95A7] font-mono mt-0.5">
+                            {ev.sport_name} · {ev.venue_name} · {new Date(ev.start_time).toLocaleString()}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteClubEvent(ev.id)}
+                          className="px-2.5 py-1 rounded-lg border border-[#1E293B] text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+
+                    {/* Auto-synced Selection Trials */}
+                    {trials.map((tr) => (
+                      <div key={`cal-trial-${tr.id}`} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-mono uppercase font-bold">
+                              Selection Trial
+                            </span>
+                            <span className="font-bold text-[#F5F7FA]">{tr.title}</span>
+                          </div>
+                          <div className="text-[11px] text-[#8B95A7] font-mono mt-0.5">
+                            {tr.sport_name || 'Athletics'} · Deadline: {tr.registration_deadline_date || 'Ongoing'}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTrialId(tr.id);
+                            setActivePanel('trials');
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-[#1E293B] text-[#B8FF3D] hover:border-[#B8FF3D]/40 cursor-pointer"
+                        >
+                          Open Trial
+                        </button>
+                      </div>
+                    ))}
+
+                    {/* Auto-synced Tournaments */}
+                    {ctxTournaments.map((t) => (
+                      <div key={`cal-tourn-${t.id}`} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-mono uppercase font-bold">
+                              Tournament
+                            </span>
+                            <span className="font-bold text-[#F5F7FA]">{t.title}</span>
+                          </div>
+                          <div className="text-[11px] text-[#8B95A7] font-mono mt-0.5">
+                            {t.sport_name} · {t.venue_name || 'Main Campus'} · {t.start_date} to {t.end_date}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-[#121824] text-[#CBD5E1] text-[10px] font-mono uppercase">
+                          {t.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                    ))}
+
+                    {/* Auto-synced Match Fixtures */}
+                    {ctxMatches.map((m) => (
+                      <div key={`cal-match-${m.id}`} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-mono uppercase font-bold">
+                              Match
+                            </span>
+                            <span className="font-bold text-[#F5F7FA]">
+                              {m.team1?.name || 'TBD'} vs {m.team2?.name || 'TBD'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#8B95A7] font-mono mt-0.5">
+                            {m.round_name || 'Match'} · {m.court_table || m.venue_name} · {new Date(m.start_time).toLocaleString()}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-[#121824] text-[#B8FF3D] text-[10px] font-mono uppercase">
+                          {m.status}
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             </div>
           )}
 
           {/* PANEL 8: RANKINGS & CAMPUS CUP */}
           {activePanel === 'rankings' && (
-            <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-5 space-y-3">
-              <h2 className="text-base font-heading font-black text-[#F5F7FA]">Campus Cup Points Standings</h2>
-              <p className="text-xs text-[#8B95A7]">Departmental and hostel leaderboard points ledger.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div className="p-4 rounded-xl bg-[#080D16] border border-[#1E293B] text-center">
-                  <div className="text-xl font-black text-[#B8FF3D]">CSE</div>
-                  <div className="text-xs text-[#8B95A7]">100 Pts • Gold</div>
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-heading font-black text-[#F5F7FA]">
+                    Campus Cup Points Standings
+                  </h2>
+                  <p className="text-xs text-[#8B95A7]">
+                    Award or adjust department &amp; hostel championship points in real time.
+                  </p>
                 </div>
-                <div className="p-4 rounded-xl bg-[#080D16] border border-[#1E293B] text-center">
-                  <div className="text-xl font-black text-[#CBD5E1]">MECH</div>
-                  <div className="text-xs text-[#8B95A7]">100 Pts • Gold</div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setRankingsCupTab('department'); setEditingRankingId(null); }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                      rankingsCupTab === 'department'
+                        ? 'bg-[#B8FF3D] text-[#070A0F]'
+                        : 'bg-[#0B101D] border border-[#1E293B] text-[#8B95A7]'
+                    }`}
+                  >
+                    Department Cup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRankingsCupTab('hostel'); setEditingRankingId(null); }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                      rankingsCupTab === 'hostel'
+                        ? 'bg-[#B8FF3D] text-[#070A0F]'
+                        : 'bg-[#0B101D] border border-[#1E293B] text-[#8B95A7]'
+                    }`}
+                  >
+                    Hostel Cup
+                  </button>
                 </div>
-                <div className="p-4 rounded-xl bg-[#080D16] border border-[#1E293B] text-center">
-                  <div className="text-xl font-black text-[#CBD5E1]">ECE</div>
-                  <div className="text-xs text-[#8B95A7]">60 Pts • Silver</div>
-                </div>
+              </div>
+
+              {/* Add New Department / Hostel */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newRankingName.trim()) return;
+                  addRankingEntity(rankingsCupTab, newRankingName);
+                  setNewRankingName('');
+                }}
+                className="flex flex-col sm:flex-row gap-2.5 bg-[#0B101D] border border-[#192338] rounded-2xl p-3.5 text-xs"
+              >
+                <input
+                  type="text"
+                  value={newRankingName}
+                  onChange={(e) => setNewRankingName(e.target.value)}
+                  placeholder={`Add new ${rankingsCupTab === 'department' ? 'department' : 'hostel'} name...`}
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#080D16] border border-[#1E293B] text-[#F5F7FA] focus:outline-none focus:border-[#B8FF3D]"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#B8FF3D] text-[#070A0F] font-bold cursor-pointer whitespace-nowrap"
+                >
+                  + Add {rankingsCupTab === 'department' ? 'Department' : 'Hostel'}
+                </button>
+              </form>
+
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl divide-y divide-[#161F30]">
+                {(rankingsCupTab === 'department' ? campusCupStandings : hostelCupStandings).map((row) => {
+                  const rowKey = row.id || row.entity_name;
+                  const gold = row.stats?.goldMedals ?? row.gold_count ?? 0;
+                  const silver = row.stats?.silverMedals ?? row.silver_count ?? 0;
+                  const bronze = row.stats?.bronzeMedals ?? row.bronze_count ?? 0;
+                  const isEditing = editingRankingId === rowKey;
+
+                  return (
+                    <div key={rowKey} className="p-4 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-7 h-7 rounded-lg bg-[#121824] border border-[#1E293B] text-xs font-mono font-bold text-[#B8FF3D] flex items-center justify-center shrink-0">
+                            #{row.rank}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm text-[#F5F7FA] truncate">
+                              {row.entity_name}
+                            </div>
+                            <div className="text-[11px] font-mono text-[#8B95A7]">
+                              {row.points ?? 0} Pts · {gold}G / {silver}S / {bronze}B
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          {[10, 30, 60, 100].map((pts) => (
+                            <button
+                              key={pts}
+                              type="button"
+                              onClick={() => awardCampusCupPoints(rankingsCupTab, rowKey, pts)}
+                              className="px-2.5 py-1 rounded-lg bg-[#121824] hover:bg-[#B8FF3D] border border-[#1E293B] text-[#B8FF3D] hover:text-[#070A0F] font-mono font-bold cursor-pointer transition-colors"
+                            >
+                              +{pts}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => awardCampusCupPoints(rankingsCupTab, rowKey, -10)}
+                            className="px-2.5 py-1 rounded-lg bg-[#121824] hover:bg-rose-500/20 border border-[#1E293B] text-rose-400 font-mono font-bold cursor-pointer transition-colors"
+                          >
+                            -10
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditing) {
+                                setEditingRankingId(null);
+                              } else {
+                                setEditingRankingId(rowKey);
+                                setEditRankingName(row.entity_name);
+                                setEditRankingPts(row.points ?? 0);
+                                setEditRankingGold(gold);
+                                setEditRankingSilver(silver);
+                                setEditRankingBronze(bronze);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#121824] border border-[#1E293B] text-[#CBD5E1] hover:text-[#B8FF3D] font-semibold cursor-pointer"
+                          >
+                            {isEditing ? 'Cancel' : 'Edit'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteRankingEntity(rankingsCupTab, rowKey)}
+                            className="px-2.5 py-1 rounded-lg bg-[#121824] border border-[#1E293B] text-rose-400 hover:bg-rose-500/15 font-semibold cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+
+                      {isEditing && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            updateRankingEntity(rankingsCupTab, rowKey, {
+                              entity_name: editRankingName,
+                              points: editRankingPts,
+                              goldMedals: editRankingGold,
+                              silverMedals: editRankingSilver,
+                              bronzeMedals: editRankingBronze
+                            });
+                            setEditingRankingId(null);
+                          }}
+                          className="grid grid-cols-1 sm:grid-cols-6 gap-2 pt-3 border-t border-[#161F30] text-xs"
+                        >
+                          <div className="sm:col-span-2">
+                            <label className="block text-[10px] text-[#8B95A7] mb-1">
+                              {rankingsCupTab === 'department' ? 'Department Name' : 'Hostel Name'}
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editRankingName}
+                              onChange={(e) => setEditRankingName(e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-[#8B95A7] mb-1">Points</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={editRankingPts}
+                              onChange={(e) => setEditRankingPts(Number(e.target.value))}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-[#8B95A7] mb-1">Gold</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={editRankingGold}
+                              onChange={(e) => setEditRankingGold(Number(e.target.value))}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-[#8B95A7] mb-1">Silver</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={editRankingSilver}
+                              onChange={(e) => setEditRankingSilver(Number(e.target.value))}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                            />
+                          </div>
+                          <div className="flex items-end gap-2">
+                            <div className="flex-1">
+                              <label className="block text-[10px] text-[#8B95A7] mb-1">Bronze</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={editRankingBronze}
+                                onChange={(e) => setEditRankingBronze(Number(e.target.value))}
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-[#080D16] border border-[#1E293B] text-[#F5F7FA]"
+                              />
+                            </div>
+                            <button
+                              type="submit"
+                              className="px-3 py-1.5 rounded-lg bg-[#B8FF3D] text-[#070A0F] font-bold cursor-pointer"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
           {/* PANEL 9: AUDIT LOGS */}
           {activePanel === 'audit' && (
-            <div className="bg-[#0B101D] border border-[#192338] rounded-2xl p-5 space-y-3">
-              <h2 className="text-base font-heading font-black text-[#F5F7FA]">Security & Operations Audit Trail</h2>
-              <p className="text-xs text-[#8B95A7]">Immutable log of attendance check-ins, evaluation updates, and certificate issuances.</p>
-              <div className="p-8 text-center text-xs text-[#64748B]">
-                All administrative operations are cryptographically verified and recorded.
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-xl font-heading font-black text-[#F5F7FA]">
+                  Security &amp; Operations Audit Trail
+                </h2>
+                <p className="text-xs text-[#8B95A7]">
+                  Chronological record of all administrative updates, scores, rosters, and account changes.
+                </p>
+              </div>
+
+              <div className="bg-[#0B101D] border border-[#192338] rounded-2xl divide-y divide-[#161F30]">
+                {auditLogs.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#64748B]">
+                    No administrative actions recorded in this session yet.
+                  </div>
+                ) : (
+                  auditLogs.map((log) => (
+                    <div key={log.id} className="p-4 flex flex-wrap items-start justify-between gap-2 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-[#121824] border border-[#1E293B] text-[10px] font-mono font-bold text-[#B8FF3D]">
+                            {log.badge}
+                          </span>
+                          <span className="font-bold text-[#F5F7FA]">{log.title}</span>
+                        </div>
+                        <div className="text-[11px] text-[#CBD5E1]">{log.subtitle}</div>
+                        <div className="text-[11px] text-[#8B95A7]">{log.description}</div>
+                      </div>
+                      <span className="text-[10px] font-mono text-[#64748B]">
+                        {new Date(log.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

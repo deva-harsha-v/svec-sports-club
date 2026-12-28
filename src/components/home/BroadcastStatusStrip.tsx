@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSportsClub } from '../../context/SportsClubContext';
 import { useTheme } from '../../context/ThemeContext';
-import { Clock, Plus, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 export const BroadcastStatusStrip: React.FC = () => {
   const { matches, tournaments } = useSportsClub();
@@ -25,7 +25,7 @@ export const BroadcastStatusStrip: React.FC = () => {
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#DC2626] dark:text-[#FF3B30] uppercase">
             <span className="w-2 h-2 rounded-full bg-[#DC2626] dark:bg-[#FF3B30] animate-ping" />
-            1. LIVE ACTION
+            LIVE ACTION
           </span>
           <span className={`text-[10px] font-mono ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>CAMPUS PITCH</span>
         </div>
@@ -74,9 +74,8 @@ export const BroadcastStatusStrip: React.FC = () => {
           : 'bg-[#0B0F17] border-[#1E293B]'
       }`}>
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-xs font-mono font-bold text-sky-700 dark:text-[#00F0FF] uppercase">
-            <Clock className="w-3.5 h-3.5" />
-            2. NEXT FIXTURE
+          <span className="text-xs font-mono font-bold text-sky-700 dark:text-[#00F0FF] uppercase">
+            NEXT FIXTURE
           </span>
           <span className={`text-[10px] font-mono ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>SEEDED</span>
         </div>
@@ -119,11 +118,10 @@ export const BroadcastStatusStrip: React.FC = () => {
           : 'bg-[#0B0F17] border-[#B8FF3D]/40'
       }`}>
         <div className="flex items-center justify-between">
-          <span className={`flex items-center gap-1.5 text-xs font-mono font-bold uppercase ${
+          <span className={`text-xs font-mono font-bold uppercase ${
             isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
           }`}>
-            <Plus className="w-3.5 h-3.5" />
-            3. REGISTRATIONS OPEN
+            REGISTRATIONS OPEN
           </span>
           <span className={`text-[10px] font-mono font-bold ${
             isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'

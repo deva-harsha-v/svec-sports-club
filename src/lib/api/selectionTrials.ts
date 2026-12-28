@@ -1,8 +1,7 @@
-import { supabase } from '../supabase';
+import { supabase, isSupabaseConfigured } from '../supabase';
 import { 
   SelectionTrial, 
   SelectionTrialSession, 
-  SelectionTrialSessionEligibility, 
   SelectionRegistration, 
   SelectionEvaluationHistory, 
   PublishedSelectionResult 
@@ -27,6 +26,7 @@ export interface RosterFilters {
 export const selectionTrialsApi = {
   // Public & Member methods
   async getPublicTrials(): Promise<SelectionTrial[]> {
+    if (!isSupabaseConfigured) return [];
     const { data: trials, error } = await supabase
       .from('v_selection_trials_with_status')
       .select('*')
@@ -152,6 +152,7 @@ export const selectionTrialsApi = {
   },
 
   async getMyRegistrations(): Promise<SelectionRegistration[]> {
+    if (!isSupabaseConfigured) return [];
     const { data: { user } } = await supabase.auth.getUser();
     let query = supabase
       .from('selection_registrations')

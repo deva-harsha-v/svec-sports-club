@@ -123,19 +123,17 @@ export const profilesApi = {
   // Admin: Get all student accounts with authoritative Google Email info
   async adminGetAllStudents(): Promise<Profile[]> {
     if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('role', 'member')
-          .order('created_at', { ascending: false });
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('role', 'member')
+        .order('created_at', { ascending: false });
 
-        if (!error && data && data.length > 0) {
-          return data;
-        }
-      } catch (err) {
-        console.warn('adminGetAllStudents database fetch failed, falling back:', err);
+      if (error) {
+        console.warn('adminGetAllStudents database fetch failed:', error.message);
+        return [];
       }
+      return data || [];
     }
 
     return getLocalMockStudents();
@@ -297,6 +295,25 @@ export const profilesApi = {
       currentList[idx].requires_password_change = true;
       saveLocalMockStudents(currentList);
     }
+    return true;
+  },
+
+  // Admin: Permanently delete a student profile & auth account
+  async adminDeleteStudent(id: string): Promise<boolean> {
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase.rpc('admin_delete_student', {
+        p_profile_id: id
+      });
+
+      if (error) {
+        throw new Error(error.message || 'Failed to delete student account.');
+      }
+      return Boolean(data);
+    }
+
+    const currentList = getLocalMockStudents();
+    const filtered = currentList.filter(s => s.id !== id);
+    saveLocalMockStudents(filtered);
     return true;
   },
 

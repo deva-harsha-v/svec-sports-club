@@ -500,6 +500,13 @@ CREATE INDEX IF NOT EXISTS idx_selection_reg_profile ON public.selection_registr
 CREATE INDEX IF NOT EXISTS idx_selection_reg_normalized_roll ON public.selection_registrations(selection_trial_id, normalized_roll_no);
 CREATE INDEX IF NOT EXISTS idx_selection_reg_eval_status ON public.selection_registrations(evaluation_status);
 CREATE INDEX IF NOT EXISTS idx_selection_eval_history_reg ON public.selection_evaluation_history(registration_id);
+CREATE INDEX IF NOT EXISTS idx_tournaments_sport ON public.tournaments(sport_id);
+CREATE INDEX IF NOT EXISTS idx_tournament_teams_tourn ON public.tournament_teams(tournament_id);
+CREATE INDEX IF NOT EXISTS idx_registrations_tourn ON public.registrations(tournament_id);
+CREATE INDEX IF NOT EXISTS idx_registrations_profile ON public.registrations(profile_id);
+CREATE INDEX IF NOT EXISTS idx_matches_tourn_round ON public.matches(tournament_id, round_id);
+CREATE INDEX IF NOT EXISTS idx_certificates_profile ON public.certificates(profile_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_profile ON public.notifications(profile_id);
 
 -- ============================================================================
 -- 2. VIEWS (Secure Projection & Analytics)

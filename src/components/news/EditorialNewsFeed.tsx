@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useSportsClub } from '../../context/SportsClubContext';
 import { useTheme } from '../../context/ThemeContext';
 import { UpdateItem } from '../../lib/types';
-import { Newspaper, Calendar, User, ArrowRight, X, Sparkles } from 'lucide-react';
+import { Newspaper, Calendar, User, ArrowRight, X } from 'lucide-react';
 
 export const EditorialNewsFeed: React.FC = () => {
   const { updates } = useSportsClub();
@@ -18,10 +18,9 @@ export const EditorialNewsFeed: React.FC = () => {
       
       {/* Feed Header */}
       <div className={`pb-6 border-b ${isLight ? 'border-slate-200' : 'border-[#1E293B]'}`}>
-        <span className={`text-xs font-mono uppercase tracking-widest flex items-center gap-1.5 font-bold ${
+        <span className={`text-xs font-mono uppercase tracking-widest block font-bold ${
           isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
         }`}>
-          <Sparkles className="w-3.5 h-3.5" />
           PRESS & DISPATCHES
         </span>
         <h2 className={`text-3xl sm:text-5xl font-heading font-black uppercase tracking-tight mt-1 ${

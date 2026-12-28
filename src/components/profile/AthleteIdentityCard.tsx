@@ -385,22 +385,29 @@ export const AthleteIdentityCard: React.FC = () => {
   return (
     <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
       
-      {/* Mobile Drawer Bar for small screens */}
-      <div className="lg:hidden p-3.5 rounded-2xl bg-[#0B101D] border border-[#1E293B] flex items-center justify-between shadow-lg">
-        <div>
-          <div className="text-[10px] font-mono text-[#8B95A7] uppercase font-semibold">ACTIVE SECTION</div>
-          <div className="text-xs font-heading font-black text-[#F5F7FA] uppercase">
-            {currentTabLabel}
-          </div>
-        </div>
-
-        <button
-          onClick={() => setMobileSidePanelOpen(!mobileSidePanelOpen)}
-          className="px-3.5 py-1.5 rounded-xl bg-[#121824] border border-[#1E293B] text-xs font-mono text-[#B8FF3D] font-bold flex items-center gap-1.5 cursor-pointer"
-        >
-          <Menu className="w-3.5 h-3.5" />
-          <span>{mobileSidePanelOpen ? 'Close Menu' : 'Contents'}</span>
-        </button>
+      {/* Mobile Horizontal Section Tabs */}
+      <div className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {navSections.flatMap((section) => section.items).map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-heading font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                isActive
+                  ? 'bg-[#B8FF3D] text-[#070A0F] shadow-sm shadow-[#B8FF3D]/20'
+                  : 'bg-[#0B101D] border border-[#1E293B] text-[#8B95A7] hover:text-[#F5F7FA]'
+              }`}
+            >
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold font-mono">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* 3-PART DESKTOP COMPOSITION */}
@@ -493,12 +500,9 @@ export const AthleteIdentityCard: React.FC = () => {
         {/* ========================================================= */}
         <main className="flex-1 min-w-0 w-full space-y-6">
 
-          {/* Section Breadcrumb & Header Bar */}
+          {/* Section Header Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
             <div className="space-y-1">
-              <div className="text-[10px] font-mono tracking-widest uppercase font-bold text-[#B8FF3D]">
-                SRI VASAVI ENGINEERING COLLEGE &nbsp;/&nbsp; STUDENT PORTAL
-              </div>
               <h1 className="text-2xl sm:text-3xl font-heading font-black text-[#F5F7FA] uppercase tracking-tight">
                 STUDENT DASHBOARD
               </h1>

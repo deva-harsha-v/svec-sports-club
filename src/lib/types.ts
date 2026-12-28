@@ -70,6 +70,28 @@ export interface Sport {
   is_deleted?: boolean;
   is_active?: boolean;
   active_athletes_count?: number;
+  tournaments_organized?: number;
+  equipment_notes?: string;
+}
+
+export interface AdminNotification {
+  id: string;
+  type:
+    | 'tournament'
+    | 'team'
+    | 'match'
+    | 'sport'
+    | 'news'
+    | 'certificate'
+    | 'student'
+    | 'trial';
+  title: string;
+  subtitle: string;
+  description: string;
+  targetPanel: 'trials' | 'tournaments' | 'news' | 'certificates' | 'students' | 'sports';
+  badge: string;
+  badgeColor: 'amber' | 'lime' | 'cyan';
+  created_at: string;
 }
 
 export interface CoachAssignment {
@@ -272,7 +294,7 @@ export interface NewsItem {
   title: string;
   summary: string;
   content: string;
-  category: 'Tournament' | 'Campus Cup' | 'Trials' | 'Facility' | 'General';
+  category: 'Tournament' | 'Campus Cup' | 'Trials' | 'Achievement' | 'Facility' | 'General';
   cover_image?: string;
   status?: 'published' | 'draft';
   featured: boolean;
@@ -318,6 +340,7 @@ export interface Certificate {
   certificate_no: string;
   profile_id: string;
   athlete_name: string;
+  roll_no?: string;
   tournament_id: string;
   tournament_title: string;
   sport_name: string;

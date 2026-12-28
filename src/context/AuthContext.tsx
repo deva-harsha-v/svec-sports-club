@@ -61,8 +61,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return null;
   });
 
-  // Switch role: strictly scoped to the active tab's sessionStorage
+  // Switch role: strictly scoped to local demo mode (disabled when Supabase is configured or in production builds)
   const switchRole = (newRole: Role | 'public') => {
+    if (isSupabaseConfigured || !import.meta.env.DEV) {
+      console.warn('switchRole is disabled when Supabase is configured or in production.');
+      return;
+    }
     setRole(newRole);
     if (typeof window !== 'undefined') {
       if (newRole === 'public') {
@@ -70,13 +74,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         sessionStorage.removeItem('svec_tab_user_profile');
         setCurrentUser(null);
       } else if (newRole === 'admin' || newRole === 'coach') {
-        const adminProfile: Profile = {
+        const staffProfile: Profile = {
           ...mockAdminUser,
-          role: 'admin'
+          role: newRole
         };
-        setCurrentUser(adminProfile);
-        sessionStorage.setItem('svec_tab_auth_role', 'admin');
-        sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(adminProfile));
+        setCurrentUser(staffProfile);
+        sessionStorage.setItem('svec_tab_auth_role', newRole);
+        sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(staffProfile));
       } else {
         const studentProfile: Profile = {
           ...mockCurrentUser,
@@ -108,54 +112,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const client = supabase;
 
-    // 1. Supabase Auth if configured
-    if (isSupabaseConfigured && client && password) {
+    // 1. Supabase Auth: when configured, NEVER fall through to mock/demo auth
+    if (isSupabaseConfigured && client) {
+      if (!password) {
+        return { success: false, message: 'Password is required.' };
+      }
       try {
         const { data, error } = await client.auth.signInWithPassword({
           email: resolvedEmail,
           password
         });
 
-        if (!error && data?.user) {
-          // Fetch authoritative profile from database
-          const { data: profile, error: profError } = await client
-            .from('profiles')
-            .select('*')
-            .eq('id', data.user.id)
-            .single();
-
-          if (profile && !profError) {
-            if (profile.is_active === false) {
-              await client.auth.signOut();
-              return {
-                success: false,
-                message: 'This student account is currently inactive. Please contact the Sports Administration.'
-              };
-            }
-
-            const authRole = (profile.role as Role) || 'member';
-            setCurrentUser(profile);
-            setRole(authRole);
-            if (typeof window !== 'undefined') {
-              sessionStorage.setItem('svec_tab_auth_role', authRole);
-              sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(profile));
-            }
-
-            return {
-              success: true,
-              role: authRole,
-              mustChangePassword: !!(profile as any).requires_password_change
-            };
-          }
-        } else if (error) {
-          console.warn('Supabase auth sign in error:', error.message);
+        if (error || !data?.user) {
+          return {
+            success: false,
+            message: error?.message || 'Invalid credentials. Please verify your Student ID, username, or official email.'
+          };
         }
-      } catch (err: any) {
-        console.warn('Supabase auth request failed:', err);
+
+        // Fetch authoritative profile from database
+        const { data: profile, error: profError } = await client
+          .from('profiles')
+          .select('*')
+          .eq('id', data.user.id)
+          .single();
+
+        if (profError || !profile) {
+          return {
+            success: false,
+            message: 'Unable to load your profile. Please contact Sports Administration.'
+          };
+        }
+
+        if (profile.is_active === false) {
+          await client.auth.signOut();
+          return {
+            success: false,
+            message: 'This student account is currently inactive. Please contact the Sports Administration.'
+          };
+        }
+
+        const authRole = (profile.role as Role) || 'member';
+        setCurrentUser(profile);
+        setRole(authRole);
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('svec_tab_auth_role', authRole);
+          sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(profile));
+        }
+
+        return {
+          success: true,
+          role: authRole,
+          mustChangePassword: Boolean(profile.requires_password_change)
+        };
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Authentication service error. Please try again.';
+        return { success: false, message };
       }
     }
 
-    // 2. If matchedProfile was resolved from local / mock store:
+    // 2. Local / Demo mode only (when Supabase is NOT configured)
     if (matchedProfile) {
       if (matchedProfile.is_active === false) {
         return {
@@ -271,8 +287,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return { success: false, message: error.message };
         }
         return { success: true };
-      } catch (err: any) {
-        return { success: false, message: err.message || 'Google authentication service error.' };
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Google authentication service error.';
+        return { success: false, message };
       }
     }
 
@@ -334,8 +351,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
       return { success: true, message: res.message || 'Account updated successfully.' };
-    } catch (err: any) {
-      console.warn('Account update fallback:', err);
+    } catch (err: unknown) {
+      if (isSupabaseConfigured) {
+        const message = err instanceof Error ? err.message : 'Failed to update account details.';
+        return { success: false, message };
+      }
+      console.warn('Account update fallback (demo mode):', err);
       if (currentUser) {
         const updated = {
           ...currentUser,
@@ -349,9 +370,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(updated));
         }
       }
-      return { 
-        success: true, 
-        message: 'Account details and password updated successfully.' 
+      return {
+        success: true,
+        message: 'Account details and password updated successfully.'
       };
     }
   };
@@ -361,61 +382,88 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const client = supabase;
     if (!isSupabaseConfigured || !client) return;
 
-    // Check for Google OAuth callback in URL
-    const checkOAuthReturn = async () => {
-      try {
-        const search = window.location.search;
-        const hash = window.location.hash;
-        if (search.includes('oauth_callback=google') || hash.includes('access_token')) {
-          const { data: { user } } = await client.auth.getUser();
-          if (user && user.email) {
-            const resolution = await profilesApi.verifyAndResolveGoogleAuth(user.email);
-            if (!resolution.success || !resolution.profile) {
-              // Reject unauthorized Google login and immediately sign out
-              await client.auth.signOut();
-              sessionStorage.removeItem('svec_tab_auth_role');
-              sessionStorage.removeItem('svec_tab_user_profile');
-              setCurrentUser(null);
-              setRole('public');
-              window.history.replaceState(
-                {}, 
-                '', 
-                `/login?error=${encodeURIComponent(resolution.message || 'This Google account is not linked to an authorized Sri Vasavi Sports Club student account.')}`
-              );
-              return;
-            }
+    const resolveSupabaseSessionUser = async (user: { id: string; email?: string | null }, isOAuthReturn = false) => {
+      // 1. Try direct profile match by auth user UUID
+      const { data: directProfile } = await client
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
 
-            // Authorized student account
-            const studentProfile = resolution.profile;
-            setCurrentUser(studentProfile);
-            setRole('member');
-            sessionStorage.setItem('svec_tab_auth_role', 'member');
-            sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(studentProfile));
-            window.history.replaceState({}, '', '/profile');
-          }
+      if (directProfile) {
+        const authRole = (directProfile.role as Role) || 'member';
+        setCurrentUser(directProfile);
+        setRole(authRole);
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('svec_tab_auth_role', authRole);
+          sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(directProfile));
         }
-      } catch (e) {
-        console.warn('OAuth callback verification error:', e);
+        return;
       }
-    };
-    checkOAuthReturn();
 
-    const { data: { subscription } } = client.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user && event === 'SIGNED_IN') {
-        const { data: profile } = await client
-          .from('profiles')
-          .select('*')
-          .eq('id', session.user.id)
-          .single();
-        if (profile) {
-          const authRole = (profile.role as Role) || 'member';
-          setCurrentUser(profile);
+      // 2. Fallback for Google OAuth logins where auth.users.id differs from admin-provisioned profile.id
+      if (user.email) {
+        const resolution = await profilesApi.verifyAndResolveGoogleAuth(user.email);
+        if (resolution.success && resolution.profile) {
+          const studentProfile = resolution.profile;
+          const authRole = (studentProfile.role as Role) || 'member';
+          setCurrentUser(studentProfile);
           setRole(authRole);
           if (typeof window !== 'undefined') {
             sessionStorage.setItem('svec_tab_auth_role', authRole);
-            sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(profile));
+            sessionStorage.setItem('svec_tab_user_profile', JSON.stringify(studentProfile));
           }
+          return;
         }
+
+        // Reject unauthorized Google login and immediately sign out
+        await client.auth.signOut();
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem('svec_tab_auth_role');
+          sessionStorage.removeItem('svec_tab_user_profile');
+        }
+        setCurrentUser(null);
+        setRole('public');
+        if (isOAuthReturn && typeof window !== 'undefined') {
+          window.location.replace(
+            `/login?error=${encodeURIComponent(resolution.message || 'This Google account is not linked to an authorized Sri Vasavi Sports Club student account.')}`
+          );
+        }
+      }
+    };
+
+    // Verify active Supabase session on mount so stale demo sessions never make anon requests
+    const syncInitialSession = async () => {
+      try {
+        const isOAuthReturn =
+          typeof window !== 'undefined' &&
+          (window.location.search.includes('oauth_callback=google') ||
+            window.location.search.includes('code=') ||
+            window.location.hash.includes('access_token'));
+
+        const { data: { session } } = await client.auth.getSession();
+        if (!session?.user) {
+          sessionStorage.removeItem('svec_tab_auth_role');
+          sessionStorage.removeItem('svec_tab_user_profile');
+          setCurrentUser(null);
+          setRole('public');
+          return;
+        }
+        await resolveSupabaseSessionUser(session.user, isOAuthReturn);
+      } catch (e) {
+        console.warn('Initial Supabase session check failed:', e);
+      }
+    };
+    syncInitialSession();
+
+    const { data: { subscription } } = client.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+        const isOAuthReturn =
+          typeof window !== 'undefined' &&
+          (window.location.search.includes('oauth_callback=google') ||
+            window.location.search.includes('code=') ||
+            window.location.hash.includes('access_token'));
+        await resolveSupabaseSessionUser(session.user, isOAuthReturn);
       } else if (event === 'SIGNED_OUT') {
         if (typeof window !== 'undefined') {
           sessionStorage.removeItem('svec_tab_auth_role');

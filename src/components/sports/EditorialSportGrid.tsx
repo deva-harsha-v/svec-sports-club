@@ -3,15 +3,17 @@ import { Sport } from '../../lib/types';
 import { useSportsClub } from '../../context/SportsClubContext';
 import { sportsApi } from '../../lib/api/sports';
 import { SportDetailModal } from './SportDetailModal';
-import { Users, MapPin, ArrowUpRight, Sparkles } from 'lucide-react';
+import { Users, MapPin, ArrowUpRight } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
 interface EditorialSportGridProps {
   onNavigateToTournaments: (sportSlug?: string) => void;
+  showFilters?: boolean;
 }
 
 export const EditorialSportGrid: React.FC<EditorialSportGridProps> = ({
-  onNavigateToTournaments
+  onNavigateToTournaments,
+  showFilters = true
 }) => {
   const { sports: contextSports } = useSportsClub();
   const { theme } = useTheme();
@@ -33,12 +35,12 @@ export const EditorialSportGrid: React.FC<EditorialSportGridProps> = ({
     return () => { isMounted = false; };
   }, []);
 
-  // Update when contextSports changes if state is empty
+  // Sync whenever contextSports updates (e.g. edited from Admin)
   useEffect(() => {
-    if (sportsList.length === 0 && contextSports.length > 0) {
+    if (contextSports.length > 0) {
       setSportsList(contextSports);
     }
-  }, [contextSports, sportsList.length]);
+  }, [contextSports]);
 
   const facilityTypeTabs = [
     { id: 'all', label: 'All Offerings', count: sportsList.length },
@@ -100,10 +102,9 @@ export const EditorialSportGrid: React.FC<EditorialSportGridProps> = ({
         isLight ? 'border-slate-200' : 'border-[#1E293B]'
       }`}>
         <div>
-          <div className={`flex items-center gap-2 text-xs font-mono uppercase tracking-widest mb-1 ${
+          <div className={`text-xs font-mono uppercase tracking-widest mb-1 ${
             isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
           }`}>
-            <Sparkles className="w-3.5 h-3.5" />
             SRI VASAVI ENGINEERING COLLEGE ATHLETICS
           </div>
           <h2 className={`text-3xl sm:text-5xl font-heading font-black tracking-tight uppercase ${
@@ -119,30 +120,32 @@ export const EditorialSportGrid: React.FC<EditorialSportGridProps> = ({
         </div>
 
         {/* Primary Facility Type Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {facilityTypeTabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setFacilityTypeFilter(tab.id);
-                setCategoryFilter('all');
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-heading font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap ${
-                facilityTypeFilter === tab.id
-                  ? 'bg-[#B8FF3D] text-[#070A0F] shadow-md shadow-[#B8FF3D]/20'
-                  : isLight
-                    ? 'bg-white text-slate-700 border border-slate-200 hover:text-slate-900 hover:border-slate-400'
-                    : 'bg-[#0B0F17] text-[#8B95A7] border border-[#1E293B] hover:text-[#F5F7FA] hover:border-[#8B95A7]'
-              }`}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          ))}
-        </div>
+        {showFilters && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {facilityTypeTabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setFacilityTypeFilter(tab.id);
+                  setCategoryFilter('all');
+                }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-heading font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                  facilityTypeFilter === tab.id
+                    ? 'bg-[#B8FF3D] text-[#070A0F] shadow-md shadow-[#B8FF3D]/20'
+                    : isLight
+                      ? 'bg-white text-slate-700 border border-slate-200 hover:text-slate-900 hover:border-slate-400'
+                      : 'bg-[#0B0F17] text-[#8B95A7] border border-[#1E293B] hover:text-[#F5F7FA] hover:border-[#8B95A7]'
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Secondary Category Filter Pills (if more than 1 category) */}
-      {uniqueCategories.length > 2 && (
+      {showFilters && uniqueCategories.length > 2 && (
         <div className={`flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6 border-b ${
           isLight ? 'border-slate-200' : 'border-[#1E293B]/60'
         }`}>
@@ -228,14 +231,21 @@ export const EditorialSportGrid: React.FC<EditorialSportGridProps> = ({
                 </div>
 
                 {/* Hover Stat Reveal */}
-                <div className="mt-3 pt-3 border-t border-[#1E293B]/70 flex items-center justify-between text-xs font-mono opacity-80 group-hover:opacity-100 transition-opacity">
-                  <div className="flex items-center gap-1.5 text-[#F5F7FA]">
-                    <Users className="w-3.5 h-3.5 text-[#B8FF3D]" />
-                    <span>{sport.active_athletes_count ?? 0} Athletes</span>
+                <div className="mt-3 pt-3 border-t border-[#1E293B]/70 flex items-center justify-between gap-2 text-xs font-mono opacity-85 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1.5 text-[#F5F7FA] truncate">
+                    <Users className="w-3.5 h-3.5 text-[#B8FF3D] shrink-0" />
+                    <span className="truncate">
+                      {sport.active_athletes_count ?? 0} Athletes
+                      {typeof sport.tournaments_organized === 'number'
+                        ? ` · ${sport.tournaments_organized} Tourn.`
+                        : ''}
+                    </span>
                   </div>
 
-                  <span className="text-[11px] text-[#8B95A7] group-hover:text-[#B8FF3D] transition-colors">
-                    {sport.coach_name ? `Coach ${sport.coach_name.split(' ')[0]} →` : 'Coach to be assigned →'}
+                  <span className="text-[11px] text-[#8B95A7] group-hover:text-[#B8FF3D] transition-colors shrink-0">
+                    {sport.coach_name
+                      ? `${sport.coach_name.toLowerCase().startsWith('coach') ? sport.coach_name : `Coach ${sport.coach_name}`} →`
+                      : 'Details →'}
                   </span>
                 </div>
               </div>

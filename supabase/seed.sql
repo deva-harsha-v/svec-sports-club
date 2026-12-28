@@ -9,15 +9,11 @@ BEGIN
     IF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'auth' AND tablename = 'users') THEN
         INSERT INTO auth.users (
             id, instance_id, email, encrypted_password, email_confirmed_at,
-            raw_app_meta_data, raw_user_meta_data, created_at, updated_at, role, aud
+            raw_app_meta_data, raw_user_meta_data, created_at, updated_at, role, aud,
+            confirmation_token, recovery_token, email_change_token_new, email_change
         ) VALUES 
-            ('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000', 'admin@svec.ac.in', crypt('Admin@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Physical Director"}', NOW(), NOW(), 'authenticated', 'authenticated'),
-            ('c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000000', 'coach.cricket@svec.ac.in', crypt('Coach@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Cricket Coach"}', NOW(), NOW(), 'authenticated', 'authenticated'),
-            ('d0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'student.cse2@svec.ac.in', crypt('Student@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"K. Rajesh"}', NOW(), NOW(), 'authenticated', 'authenticated'),
-            ('d0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000000', 'student.ece3@svec.ac.in', crypt('Student@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"M. Suresh"}', NOW(), NOW(), 'authenticated', 'authenticated'),
-            ('d0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000000', 'student.mech4@svec.ac.in', crypt('Student@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"V. Akhil"}', NOW(), NOW(), 'authenticated', 'authenticated'),
-            ('d0000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000000', 'student.mba@svec.ac.in', crypt('Student@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"P. Venkat"}', NOW(), NOW(), 'authenticated', 'authenticated'),
-            ('d0000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000000', 'student.cai3@svec.ac.in', crypt('Student@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"S. Haritha"}', NOW(), NOW(), 'authenticated', 'authenticated')
+            ('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000000', 'admin@svec.ac.in', crypt('Admin@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"Physical Director"}', NOW(), NOW(), 'authenticated', 'authenticated', '', '', '', ''),
+            ('d0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000', 'student.cse2@svec.ac.in', crypt('Student@SVEC2026', gen_salt('bf')), NOW(), '{"provider":"email","providers":["email"]}', '{"full_name":"K. Rajesh"}', NOW(), NOW(), 'authenticated', 'authenticated', '', '', '', '')
         ON CONFLICT (id) DO NOTHING;
     END IF;
 
@@ -26,12 +22,7 @@ BEGIN
             id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
         ) VALUES 
             ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', format('{"sub":"%s","email":"%s"}', 'a0000000-0000-0000-0000-000000000001', 'admin@svec.ac.in')::jsonb, 'email', 'a0000000-0000-0000-0000-000000000001', NOW(), NOW(), NOW()),
-            ('c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000002', format('{"sub":"%s","email":"%s"}', 'c0000000-0000-0000-0000-000000000002', 'coach.cricket@svec.ac.in')::jsonb, 'email', 'c0000000-0000-0000-0000-000000000002', NOW(), NOW(), NOW()),
-            ('d0000000-0000-0000-0000-000000000003', 'd0000000-0000-0000-0000-000000000003', format('{"sub":"%s","email":"%s"}', 'd0000000-0000-0000-0000-000000000003', 'student.cse2@svec.ac.in')::jsonb, 'email', 'd0000000-0000-0000-0000-000000000003', NOW(), NOW(), NOW()),
-            ('d0000000-0000-0000-0000-000000000004', 'd0000000-0000-0000-0000-000000000004', format('{"sub":"%s","email":"%s"}', 'd0000000-0000-0000-0000-000000000004', 'student.ece3@svec.ac.in')::jsonb, 'email', 'd0000000-0000-0000-0000-000000000004', NOW(), NOW(), NOW()),
-            ('d0000000-0000-0000-0000-000000000005', 'd0000000-0000-0000-0000-000000000005', format('{"sub":"%s","email":"%s"}', 'd0000000-0000-0000-0000-000000000005', 'student.mech4@svec.ac.in')::jsonb, 'email', 'd0000000-0000-0000-0000-000000000005', NOW(), NOW(), NOW()),
-            ('d0000000-0000-0000-0000-000000000006', 'd0000000-0000-0000-0000-000000000006', format('{"sub":"%s","email":"%s"}', 'd0000000-0000-0000-0000-000000000006', 'student.mba@svec.ac.in')::jsonb, 'email', 'd0000000-0000-0000-0000-000000000006', NOW(), NOW(), NOW()),
-            ('d0000000-0000-0000-0000-000000000007', 'd0000000-0000-0000-0000-000000000007', format('{"sub":"%s","email":"%s"}', 'd0000000-0000-0000-0000-000000000007', 'student.cai3@svec.ac.in')::jsonb, 'email', 'd0000000-0000-0000-0000-000000000007', NOW(), NOW(), NOW())
+            ('d0000000-0000-0000-0000-000000000003', 'd0000000-0000-0000-0000-000000000003', format('{"sub":"%s","email":"%s"}', 'd0000000-0000-0000-0000-000000000003', 'student.cse2@svec.ac.in')::jsonb, 'email', 'd0000000-0000-0000-0000-000000000003', NOW(), NOW(), NOW())
         ON CONFLICT (provider, provider_id) DO NOTHING;
     END IF;
 EXCEPTION
@@ -39,16 +30,11 @@ EXCEPTION
         NULL;
 END $$;
 
--- 1. BASELINE ACADEMIC PROFILES
+-- 1. BASELINE ACADEMIC PROFILES (1 Demo Admin + 1 Demo Student)
 INSERT INTO public.profiles (id, email, full_name, role, program, department, year, gender, student_id, phone, bio)
 VALUES 
     ('a0000000-0000-0000-0000-000000000001', 'admin@svec.ac.in', 'Physical Director', 'admin', 'Staff', 'Physical Education', NULL, 'Men', 'EMP-PED-001', '+91 94401 00001', 'Director of Physical Education & Sports, Sri Vasavi Engineering College.'),
-    ('c0000000-0000-0000-0000-000000000002', 'coach.cricket@svec.ac.in', 'Cricket Coach', 'coach', 'Staff', 'Physical Education', NULL, 'Men', 'EMP-COA-002', '+91 94401 00002', 'Varsity Cricket Coach.'),
-    ('d0000000-0000-0000-0000-000000000003', 'student.cse2@svec.ac.in', 'K. Rajesh', 'member', 'B.Tech', 'CSE', '2nd', 'Men', '24A81A0501', '+91 98480 11111', 'B.Tech CSE 2nd Year Athlete.'),
-    ('d0000000-0000-0000-0000-000000000004', 'student.ece3@svec.ac.in', 'M. Suresh', 'member', 'B.Tech', 'ECE', '3rd', 'Men', '23A81A0401', '+91 98480 22222', 'B.Tech ECE 3rd Year Athlete.'),
-    ('d0000000-0000-0000-0000-000000000005', 'student.mech4@svec.ac.in', 'V. Akhil', 'member', 'B.Tech', 'MECH', '4th', 'Men', '22A81A0301', '+91 98480 33333', 'B.Tech MECH 4th Year Athlete.'),
-    ('d0000000-0000-0000-0000-000000000006', 'student.mba@svec.ac.in', 'P. Venkat', 'member', 'MBA', 'Management', '1st', 'Men', '25A81E0001', '+91 98480 44444', 'MBA 1st Year Athlete.'),
-    ('d0000000-0000-0000-0000-000000000007', 'student.cai3@svec.ac.in', 'S. Haritha', 'member', 'B.Tech', 'CAI', '3rd', 'Women', '23A81A4301', '+91 98480 55555', 'B.Tech CAI 3rd Year Athlete.')
+    ('d0000000-0000-0000-0000-000000000003', 'student.cse2@svec.ac.in', 'K. Rajesh', 'member', 'B.Tech', 'CSE', '2nd', 'Men', '24A81A0501', '+91 98480 11111', 'B.Tech CSE 2nd Year Athlete.')
 ON CONFLICT (id) DO UPDATE SET
     full_name = EXCLUDED.full_name,
     program = EXCLUDED.program,
@@ -102,11 +88,7 @@ ON CONFLICT (id) DO UPDATE SET
     description = EXCLUDED.description,
     rules = EXCLUDED.rules;
 
--- 4. ACTIVE COACH ASSIGNMENTS
-INSERT INTO public.coach_assignments (id, coach_profile_id, sport_id, is_active, assigned_by)
-VALUES
-    ('ca000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002', 'f0000000-0000-0000-0000-000000000013', true, 'a0000000-0000-0000-0000-000000000001')
-ON CONFLICT (coach_profile_id, sport_id) DO UPDATE SET is_active = true;
+-- 4. ACTIVE COACH ASSIGNMENTS (Assign coaches via Admin console as needed)
 
 -- 5. OFFICIAL SELECTION TRIALS (From Official SVEC Circulars 117 & 118)
 

@@ -1,8 +1,9 @@
-import { supabase } from '../supabase';
+import { supabase, isSupabaseConfigured } from '../supabase';
 import { Sport } from '../types';
 
 export const sportsApi = {
   async getAll(): Promise<Sport[]> {
+    if (!isSupabaseConfigured) return [];
     const { data, error } = await supabase
       .from('sports')
       .select('*, venues(name)')
@@ -14,11 +15,11 @@ export const sportsApi = {
       return [];
     }
 
-    return (data || []).map((s: any) => ({
-      ...s,
-      venue: s.venues?.name || s.venue_summary || s.venue || undefined,
-      rules: s.rules || '',
-      active_athletes_count: s.active_athletes_count || 0
+    return (data || []).map((s: Record<string, unknown>) => ({
+      ...(s as unknown as Sport),
+      venue: (s.venues as { name?: string } | null)?.name || (s.venue_summary as string) || (s.venue as string) || undefined,
+      rules: (s.rules as string) || '',
+      active_athletes_count: (s.active_athletes_count as number) || 0
     }));
   },
 

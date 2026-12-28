@@ -1,7 +1,122 @@
-import jsPDF from 'jspdf';
 import { Certificate } from './types';
+import { readJsonStorage, writeJsonStorage } from './storage';
 
-export const downloadCertificatePdf = (cert: Certificate) => {
+export interface CertificateTemplateConfig {
+  name: string;
+  dataUrl: string;
+  updatedAt: string;
+}
+
+const CERTIFICATE_TEMPLATE_KEY = 'svec_cert_template_pdf';
+
+export const getCertificateTemplate = (): CertificateTemplateConfig | null =>
+  readJsonStorage<CertificateTemplateConfig | null>(CERTIFICATE_TEMPLATE_KEY, null);
+
+export const saveCertificateTemplate = (template: { name: string; dataUrl: string }) => {
+  const payload: CertificateTemplateConfig = {
+    ...template,
+    updatedAt: new Date().toISOString()
+  };
+  writeJsonStorage(CERTIFICATE_TEMPLATE_KEY, payload);
+  return payload;
+};
+
+export const clearCertificateTemplate = () => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(CERTIFICATE_TEMPLATE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
+
+function dataUrlToBytes(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export const downloadCertificatePdf = async (cert: Certificate) => {
+  const customTemplate = getCertificateTemplate();
+
+  if (customTemplate?.dataUrl) {
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+    const templateBytes = dataUrlToBytes(customTemplate.dataUrl);
+    const pdfDoc = await PDFDocument.load(templateBytes);
+    const page = pdfDoc.getPages()[0];
+    if (page) {
+      const { width, height } = page.getSize();
+      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+      const drawCentered = (
+        text: string,
+        y: number,
+        size: number,
+        font = fontRegular,
+        color = rgb(0.1, 0.14, 0.22)
+      ) => {
+        const textWidth = font.widthOfTextAtSize(text, size);
+        page.drawText(text, {
+          x: Math.max(24, (width - textWidth) / 2),
+          y,
+          size,
+          font,
+          color
+        });
+      };
+
+      const athleteLabel = cert.roll_no
+        ? `${cert.athlete_name.toUpperCase()} (${cert.roll_no.toUpperCase()})`
+        : cert.athlete_name.toUpperCase();
+
+      drawCentered(athleteLabel, height * 0.52, 24, fontBold, rgb(0.06, 0.09, 0.16));
+      drawCentered(cert.rank_achieved.toUpperCase(), height * 0.43, 15, fontBold, rgb(0.08, 0.45, 0.2));
+      drawCentered(
+        `${cert.tournament_title} (${cert.sport_name})`,
+        height * 0.36,
+        12,
+        fontRegular,
+        rgb(0.2, 0.25, 0.33)
+      );
+
+      page.drawText(`Certificate No: ${cert.certificate_no}`, {
+        x: 36,
+        y: 28,
+        size: 9,
+        font: fontRegular,
+        color: rgb(0.35, 0.4, 0.48)
+      });
+
+      const dateText = `Issued: ${cert.issue_date} · ${cert.verification_hash}`;
+      const dateWidth = fontRegular.widthOfTextAtSize(dateText, 9);
+      page.drawText(dateText, {
+        x: Math.max(36, width - dateWidth - 36),
+        y: 28,
+        size: 9,
+        font: fontRegular,
+        color: rgb(0.35, 0.4, 0.48)
+      });
+    }
+
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${cert.certificate_no}_${cert.athlete_name.replace(/\s+/g, '_')}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return;
+  }
+
+  const { default: jsPDF } = await import('jspdf');
   // Landscape A4 certificate (297mm x 210mm)
   const doc = new jsPDF({
     orientation: 'landscape',

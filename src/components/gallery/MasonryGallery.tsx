@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSportsClub } from '../../context/SportsClubContext';
 import { GalleryItem } from '../../lib/types';
-import { Image, X, Maximize2, Sparkles, Filter } from 'lucide-react';
+import { Image, X, Maximize2, Filter } from 'lucide-react';
 
 export const MasonryGallery: React.FC = () => {
   const { gallery } = useSportsClub();
@@ -20,8 +20,7 @@ export const MasonryGallery: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#1E293B]">
         <div>
-          <span className="text-xs font-mono uppercase text-[#B8FF3D] tracking-widest flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
+          <span className="text-xs font-mono uppercase text-[#B8FF3D] tracking-widest block">
             VISUAL ARCHIVE
           </span>
           <h2 className="text-3xl sm:text-5xl font-heading font-black text-[#F5F7FA] uppercase tracking-tight mt-1">

@@ -1,8 +1,9 @@
-import { supabase } from '../supabase';
+import { supabase, isSupabaseConfigured } from '../supabase';
 import { Certificate } from '../types';
 
 export const certificatesApi = {
   async getMyCertificates(): Promise<Certificate[]> {
+    if (!isSupabaseConfigured) return [];
     const { data: { user } } = await supabase.auth.getUser();
     let query = supabase
       .from('certificates')

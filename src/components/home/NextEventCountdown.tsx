@@ -58,11 +58,11 @@ export const NextEventCountdown: React.FC = () => {
         isLight ? 'bg-emerald-500/5' : 'bg-[#B8FF3D]/5'
       }`} />
 
-      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
         
         {/* Left Event Metadata */}
         <div className="space-y-3 max-w-xl">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono font-bold text-xs uppercase tracking-wider ${
               isLight
                 ? 'bg-emerald-50 text-[#15803D] border border-emerald-300'
@@ -100,10 +100,10 @@ export const NextEventCountdown: React.FC = () => {
         </div>
 
         {/* Center/Right Countdown Timer Units */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-          <div className="grid grid-cols-4 gap-2.5 sm:gap-3 text-center">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-6 w-full lg:w-auto">
+          <div className="grid grid-cols-4 gap-2 sm:gap-3 text-center w-full sm:w-auto">
             
-            <div className={`p-3 sm:p-4 rounded-2xl min-w-[64px] sm:min-w-[76px] ${
+            <div className={`p-2.5 sm:p-4 rounded-2xl min-w-0 sm:min-w-[76px] ${
               isLight ? 'bg-[#F8FAFC] border border-[#CBD5E1]' : 'bg-[#070A0F] border border-[#1E293B]'
             }`}>
               <div className={`text-2xl sm:text-3xl font-heading font-black ${
@@ -118,7 +118,7 @@ export const NextEventCountdown: React.FC = () => {
               </div>
             </div>
 
-            <div className={`p-3 sm:p-4 rounded-2xl min-w-[64px] sm:min-w-[76px] ${
+            <div className={`p-2.5 sm:p-4 rounded-2xl min-w-0 sm:min-w-[76px] ${
               isLight ? 'bg-[#F8FAFC] border border-[#CBD5E1]' : 'bg-[#070A0F] border border-[#1E293B]'
             }`}>
               <div className={`text-2xl sm:text-3xl font-heading font-black ${
@@ -133,7 +133,7 @@ export const NextEventCountdown: React.FC = () => {
               </div>
             </div>
 
-            <div className={`p-3 sm:p-4 rounded-2xl min-w-[64px] sm:min-w-[76px] ${
+            <div className={`p-2.5 sm:p-4 rounded-2xl min-w-0 sm:min-w-[76px] ${
               isLight ? 'bg-[#F8FAFC] border border-[#CBD5E1]' : 'bg-[#070A0F] border border-[#1E293B]'
             }`}>
               <div className={`text-2xl sm:text-3xl font-heading font-black ${
@@ -148,7 +148,7 @@ export const NextEventCountdown: React.FC = () => {
               </div>
             </div>
 
-            <div className={`p-3 sm:p-4 rounded-2xl min-w-[64px] sm:min-w-[76px] ${
+            <div className={`p-2.5 sm:p-4 rounded-2xl min-w-0 sm:min-w-[76px] ${
               isLight ? 'bg-[#F8FAFC] border border-[#CBD5E1]' : 'bg-[#070A0F] border border-[#1E293B]'
             }`}>
               <div className={`text-2xl sm:text-3xl font-heading font-black ${

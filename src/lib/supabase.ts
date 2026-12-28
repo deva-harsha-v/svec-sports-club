@@ -10,12 +10,23 @@ export const isSupabaseConfigured = Boolean(
   import.meta.env.VITE_SUPABASE_URL.startsWith('http')
 );
 
+const noopFetch: typeof fetch = async (_input, init) => {
+  const headers = new Headers(init?.headers);
+  const accept = headers.get('Accept') || '';
+  const isSingleObject = accept.includes('application/vnd.pgrst.object+json');
+  return new Response(JSON.stringify(isSingleObject ? null : []), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: true,
-  }
+    autoRefreshToken: isSupabaseConfigured,
+    persistSession: isSupabaseConfigured,
+    detectSessionInUrl: isSupabaseConfigured,
+  },
+  ...(isSupabaseConfigured ? {} : { global: { fetch: noopFetch } }),
 });
 

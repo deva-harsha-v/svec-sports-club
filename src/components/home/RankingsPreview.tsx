@@ -18,10 +18,9 @@ export const RankingsPreview: React.FC = () => {
         isLight ? 'border-slate-200' : 'border-[#1E293B]'
       }`}>
         <div>
-          <span className={`text-xs font-mono uppercase tracking-widest flex items-center gap-1.5 font-bold ${
+          <span className={`text-xs font-mono uppercase tracking-widest block font-bold ${
             isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
           }`}>
-            <Trophy className="w-3.5 h-3.5" />
             CHAMPIONSHIP CUP PREVIEW
           </span>
           <h3 className={`text-2xl sm:text-3xl font-heading font-black uppercase tracking-tight mt-1 ${

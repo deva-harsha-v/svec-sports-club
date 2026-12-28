@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy, ChevronRight, Users } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
 interface HeroBannerProps {
@@ -35,7 +35,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const current = taglines[index];
 
   return (
-    <div className={`relative min-h-[82vh] lg:min-h-[88vh] flex items-center justify-center overflow-hidden transition-colors duration-200 ${
+    <div className={`relative min-h-[calc(100svh-5rem)] sm:min-h-[82vh] lg:min-h-[88vh] flex items-center justify-center overflow-hidden transition-colors duration-200 ${
       isLight ? 'bg-[#F8FAFC] border-b border-[#E2E8F0]' : 'bg-[#070A0F] border-b border-[#1E293B]'
     }`}>
       
@@ -77,33 +77,10 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       />
 
       {/* Main Content */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 w-full">
-        
-        {/* Championship Ribbon */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-6 backdrop-blur-sm transition-colors ${
-            isLight
-              ? 'bg-white/95 border border-[#E2E8F0] shadow-sm'
-              : 'bg-[#121824]/90 border border-[#1E293B]'
-          }`}
-        >
-          <span className={`text-[11px] font-mono uppercase tracking-wider ${
-            isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
-          }`}>
-            COLLEGIATE SEASON 2026 //
-          </span>
-          <span className={`text-[11px] font-mono font-bold uppercase ${
-            isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
-          }`}>
-            {current.sport}
-          </span>
-        </motion.div>
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:py-16 w-full">
 
         {/* Rotating Headline */}
-        <div className="h-[140px] sm:h-[180px] lg:h-[220px] flex items-center">
+        <div className="min-h-[84px] sm:h-[180px] lg:h-[220px] flex items-center">
           <AnimatePresence mode="wait">
             <motion.h1
               key={current.phrase}
@@ -111,7 +88,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               animate={{ opacity: 1, y: 0, skewY: 0 }}
               exit={{ opacity: 0, y: -30, skewY: -1 }}
               transition={{ duration: 0.6, ease: 'easeOut' }}
-              className={`text-5xl sm:text-7xl lg:text-8xl xl:text-9xl font-heading font-black tracking-tighter uppercase leading-[0.9] ${
+              className={`text-4xl sm:text-7xl lg:text-8xl xl:text-9xl font-heading font-black tracking-tighter uppercase leading-[0.92] ${
                 isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
               }`}
             >
@@ -135,7 +112,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className={`mt-6 text-base sm:text-lg lg:text-xl max-w-2xl leading-relaxed ${
+          className={`mt-3 sm:mt-6 text-sm sm:text-lg lg:text-xl max-w-2xl leading-snug sm:leading-relaxed ${
             isLight ? 'text-[#475569]' : 'text-[#8B95A7]'
           }`}
         >
@@ -152,21 +129,20 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="mt-8 flex flex-wrap items-center gap-4"
+          className="mt-5 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-4"
         >
           <button
             onClick={onExploreTournaments}
-            className={`flex items-center gap-2 px-6 py-3.5 rounded-lg bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] font-heading font-black text-sm tracking-wider uppercase transition-all duration-200 cursor-pointer ${
+            className={`flex items-center justify-center gap-2 px-5 py-3 sm:px-6 sm:py-3.5 rounded-lg bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] font-heading font-black text-xs sm:text-sm tracking-wider uppercase transition-all duration-200 cursor-pointer ${
               isLight ? 'shadow-md shadow-[#B8FF3D]/25' : 'lime-glow'
             }`}
           >
-            <Trophy className="w-4 h-4 text-[#070A0F]" />
             Tournaments & Brackets
           </button>
 
           <button
             onClick={onViewCampusCup}
-            className={`flex items-center gap-2 px-6 py-3.5 rounded-lg font-heading font-bold text-sm tracking-wider uppercase transition-all duration-200 cursor-pointer ${
+            className={`flex items-center justify-center gap-2 px-5 py-3 sm:px-6 sm:py-3.5 rounded-lg font-heading font-bold text-xs sm:text-sm tracking-wider uppercase transition-all duration-200 cursor-pointer ${
               isLight
                 ? 'bg-white hover:bg-[#F1F5F9] text-[#0F172A] border border-[#CBD5E1] shadow-sm'
                 : 'bg-[#0B0F17] hover:bg-[#121824] text-[#F5F7FA] border border-[#1E293B] hover:border-[#B8FF3D]/50'
@@ -178,13 +154,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
           <button
             onClick={onOpenRegister}
-            className={`flex items-center gap-2 px-5 py-3.5 rounded-lg text-xs font-mono transition-colors ${
+            className={`flex items-center justify-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-lg text-xs font-mono transition-colors ${
               isLight
                 ? 'text-[#475569] hover:text-[#15803D]'
                 : 'text-[#8B95A7] hover:text-[#B8FF3D]'
             }`}
           >
-            <Users className="w-4 h-4" />
             <span>Join or Build a Team</span>
           </button>
         </motion.div>
@@ -194,17 +169,17 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           initial={{ opacity: 0, y: 25 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.4 }}
-          className={`mt-14 pt-8 grid grid-cols-2 md:grid-cols-4 gap-6 border-t ${
+          className={`mt-8 pt-5 sm:mt-14 sm:pt-8 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 border-t ${
             isLight ? 'border-[#E2E8F0]' : 'border-[#1E293B]/80'
           }`}
         >
           <div className={`border-l-2 pl-3 ${isLight ? 'border-[#15803D]' : 'border-[#B8FF3D]'}`}>
-            <div className={`text-3xl sm:text-4xl font-heading font-black tracking-tight ${
+            <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
             }`}>
               1,240<span className={isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'}>+</span>
             </div>
-            <div className={`text-xs uppercase font-mono mt-0.5 ${
+            <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
               Varsity Athletes
@@ -212,12 +187,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </div>
 
           <div className={`border-l-2 pl-3 ${isLight ? 'border-[#CBD5E1]' : 'border-[#1E293B]'}`}>
-            <div className={`text-3xl sm:text-4xl font-heading font-black tracking-tight ${
+            <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
             }`}>
               14
             </div>
-            <div className={`text-xs uppercase font-mono mt-0.5 ${
+            <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
               Active Trophies
@@ -225,12 +200,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </div>
 
           <div className={`border-l-2 pl-3 ${isLight ? 'border-[#CBD5E1]' : 'border-[#1E293B]'}`}>
-            <div className={`text-3xl sm:text-4xl font-heading font-black tracking-tight ${
+            <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
             }`}>
               4
             </div>
-            <div className={`text-xs uppercase font-mono mt-0.5 ${
+            <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
               Olympic Venues
@@ -238,12 +213,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </div>
 
           <div className={`border-l-2 pl-3 ${isLight ? 'border-[#15803D]' : 'border-[#B8FF3D]'}`}>
-            <div className={`text-3xl sm:text-4xl font-heading font-black tracking-tight ${
+            <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
             }`}>
               480 <span className={`text-xs font-normal ${isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'}`}>PTS</span>
             </div>
-            <div className={`text-xs uppercase font-mono mt-0.5 ${
+            <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
               Cup Leader: CS
@@ -254,11 +229,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       </div>
 
       {/* Progress Dots for Tagline Rotation */}
-      <div className="absolute right-6 bottom-6 hidden md:flex items-center gap-2 z-20">
+      <div className="absolute right-4 bottom-4 md:right-6 md:bottom-6 flex items-center gap-2 z-20">
         {taglines.map((_, i) => (
           <button
             key={i}
             onClick={() => setIndex(i)}
+            aria-label={`Show slide ${i + 1}`}
             className={`h-1.5 transition-all duration-300 rounded-full cursor-pointer ${
               i === index 
                 ? (isLight ? 'w-8 bg-[#15803D]' : 'w-8 bg-[#B8FF3D]') 

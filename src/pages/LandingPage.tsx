@@ -14,7 +14,7 @@ export const LandingPage: React.FC = () => {
   const isLight = theme === 'light';
 
   return (
-    <div className="space-y-16 pb-16">
+    <div className="space-y-10 sm:space-y-16 pb-28 md:pb-16">
       
       {/* 1. Full-Screen Hero with rotating sport taglines */}
       <HeroBanner
@@ -23,21 +23,21 @@ export const LandingPage: React.FC = () => {
         onOpenRegister={() => navigate('/tournaments')}
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-16">
         {/* Official SVEC Selection Trials Circular Banner */}
-        <div className={`rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 transition-colors ${
+        <div className={`rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${
           isLight
             ? 'bg-gradient-to-r from-emerald-50/90 via-white to-emerald-50/90 border border-emerald-300 shadow-lg shadow-slate-200/50'
             : 'bg-gradient-to-r from-[#121824] via-[#0B0F17] to-[#121824] border border-[#B8FF3D]/30 shadow-xl'
         }`}>
-          <div className="flex items-center gap-4">
+          <div className="flex items-start sm:items-center gap-3 sm:gap-4">
             <img
               src="/svec-logo.png"
               alt="Sri Vasavi Sports Club Logo"
-              className="w-12 h-12 object-contain shrink-0"
+              className="w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0 mt-0.5 sm:mt-0"
             />
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${
                   isLight ? 'bg-emerald-100 text-[#15803D]' : 'bg-[#B8FF3D]/15 text-[#B8FF3D]'
                 }`}>
@@ -59,7 +59,7 @@ export const LandingPage: React.FC = () => {
           </div>
           <button
             onClick={() => navigate('/trials')}
-            className={`px-5 py-2.5 rounded-xl bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] font-heading font-black text-xs uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+            className={`w-full md:w-auto text-center px-5 py-2.5 rounded-xl bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] font-heading font-black text-xs uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer shrink-0 ${
               isLight ? 'shadow-md shadow-[#B8FF3D]/25' : 'lime-glow'
             }`}
           >
@@ -75,6 +75,7 @@ export const LandingPage: React.FC = () => {
 
         {/* 4. Editorial Sport Tiles */}
         <EditorialSportGrid
+          showFilters={false}
           onNavigateToTournaments={(sportSlug) => {
             navigate(sportSlug ? `/tournaments` : '/tournaments');
           }}

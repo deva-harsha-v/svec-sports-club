@@ -14,12 +14,36 @@ interface EventItem {
 }
 
 export const TimelineCalendar: React.FC = () => {
-  const { matches, tournaments } = useSportsClub();
+  const { matches, tournaments, events: clubEvents } = useSportsClub();
   const [filterType, setFilterType] = useState<string>('All');
 
-  // Synthesize timeline events from matches and tournaments
+  // Synthesize timeline events from custom events, tournaments, and matches
   const events: EventItem[] = [
-    ...matches.map((m, idx) => ({
+    ...clubEvents.map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      type: (ev.event_type === 'trials'
+        ? 'Trials'
+        : ev.event_type === 'practice'
+          ? 'Practice'
+          : 'Championship') as EventItem['type'],
+      sport: ev.sport_name || 'Athletics',
+      venue: ev.venue_name || 'Main Campus Arena',
+      date: new Date(ev.start_time).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+      time: new Date(ev.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'upcoming' as const
+    })),
+    ...tournaments.map((t) => ({
+      id: `ev_t_${t.id}`,
+      title: t.title,
+      type: 'Championship' as const,
+      sport: t.sport_name || 'Sport',
+      venue: t.venue_name || 'Main Campus',
+      date: new Date(t.start_date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+      time: 'All Day',
+      status: (t.status === 'live' ? 'live' : t.status === 'completed' ? 'completed' : 'upcoming') as EventItem['status']
+    })),
+    ...matches.map((m) => ({
       id: `ev_m_${m.id}`,
       title: `${m.team1?.name || 'TBD'} vs ${m.team2?.name || 'TBD'} (${m.round_name})`,
       type: 'Match' as const,

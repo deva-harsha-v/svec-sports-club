@@ -13,11 +13,12 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { ThemeToggle } from '../components/common/ThemeToggle';
+import { PasswordInput } from '../components/ui/PasswordInput';
 
 export const LoginPage: React.FC = () => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const { signIn, signInWithGoogle, updateUserAccount } = useAuth();
+  const { signIn, signInWithGoogle, updateUserAccount, currentUser, role } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<'login' | 'change_password' | 'password_updated'>('login');
@@ -37,6 +38,14 @@ export const LoginPage: React.FC = () => {
       setErrorMessage(decodeURIComponent(err));
     }
   }, []);
+
+  // Automatically navigate into the portal once OAuth or session restoration resolves
+  useEffect(() => {
+    if (step === 'login' && currentUser && role !== 'public') {
+      const target = role === 'admin' || role === 'coach' ? '/admin' : '/profile';
+      navigate(target, { replace: true });
+    }
+  }, [currentUser, role, step, navigate]);
 
   // Handle standard credentials login (Student ID / Username / Email + Password)
   const handleLogin = async (e: React.FormEvent) => {
@@ -132,13 +141,13 @@ export const LoginPage: React.FC = () => {
   const handleFillDemo = (type: 'admin' | 'student_email' | 'student_id') => {
     setErrorMessage(null);
     if (type === 'admin') {
-      setUsernameOrEmail('coach.cricket@svec.ac.in');
-      setPassword('Coach@SVEC2026');
+      setUsernameOrEmail('admin@svec.ac.in');
+      setPassword('Admin@SVEC2026');
     } else if (type === 'student_id') {
       setUsernameOrEmail('24A81A0501');
       setPassword('Student@SVEC2026');
     } else {
-      setUsernameOrEmail('student@svec.ac.in');
+      setUsernameOrEmail('student.cse2@svec.ac.in');
       setPassword('Student@SVEC2026');
     }
   };
@@ -236,21 +245,25 @@ export const LoginPage: React.FC = () => {
                 <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
                   Password
                 </label>
-                <div className="relative">
-                  <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className={`w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
-                      isDark 
-                        ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                        : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                    }`}
-                    placeholder="••••••••"
-                  />
-                </div>
+                <PasswordInput
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  leftIcon={
+                    <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
+                  }
+                  toggleClassName={
+                    isDark
+                      ? 'text-[#8B95A7] hover:text-[#F5F7FA]'
+                      : 'text-slate-400 hover:text-slate-700'
+                  }
+                  className={`w-full pl-9 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
+                    isDark 
+                      ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
+                      : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
+                  }`}
+                  placeholder="••••••••"
+                />
               </div>
 
               <button
@@ -345,34 +358,6 @@ export const LoginPage: React.FC = () => {
                   <span>Student Email</span>
                 </button>
               </div>
-
-              {/* Google OAuth Simulation Buttons for Acceptance Tests */}
-              <div className="pt-2 grid grid-cols-2 gap-2 text-[10px] font-mono">
-                <button
-                  type="button"
-                  onClick={() => handleGoogleSignIn('student@gmail.com')}
-                  className={`px-2 py-1.5 rounded-lg border transition-colors flex items-center justify-center gap-1 cursor-pointer ${
-                    isDark 
-                      ? 'bg-[#070A0F] hover:bg-[#121824] border-[#1E293B] text-emerald-400 hover:border-emerald-500/40' 
-                      : 'bg-emerald-50/70 hover:bg-emerald-100/70 border-emerald-200 text-emerald-800'
-                  }`}
-                  title="Simulates clicking Continue with Google with authorized Google Email"
-                >
-                  <span>Google: Linked Acc</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGoogleSignIn('unauthorized.random@gmail.com')}
-                  className={`px-2 py-1.5 rounded-lg border transition-colors flex items-center justify-center gap-1 cursor-pointer ${
-                    isDark 
-                      ? 'bg-[#070A0F] hover:bg-[#121824] border-[#1E293B] text-rose-400 hover:border-rose-500/40' 
-                      : 'bg-rose-50/70 hover:bg-rose-100/70 border-rose-200 text-rose-800'
-                  }`}
-                  title="Simulates clicking Continue with Google with unlinked Google Email"
-                >
-                  <span>Google: Unlinked Acc</span>
-                </button>
-              </div>
             </div>
 
             {/* Institutional notice */}
@@ -412,44 +397,52 @@ export const LoginPage: React.FC = () => {
                 <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
                   New Password (minimum 6 characters)
                 </label>
-                <div className="relative">
-                  <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                    minLength={6}
-                    className={`w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
-                      isDark 
-                        ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                        : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                    }`}
-                    placeholder="Enter new password"
-                  />
-                </div>
+                <PasswordInput
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  leftIcon={
+                    <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
+                  }
+                  toggleClassName={
+                    isDark
+                      ? 'text-[#8B95A7] hover:text-[#F5F7FA]'
+                      : 'text-slate-400 hover:text-slate-700'
+                  }
+                  className={`w-full pl-9 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
+                    isDark 
+                      ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
+                      : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
+                  }`}
+                  placeholder="Enter new password"
+                />
               </div>
 
               <div>
                 <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
                   Confirm New Password
                 </label>
-                <div className="relative">
-                  <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                    minLength={6}
-                    className={`w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
-                      isDark 
-                        ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                        : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                    }`}
-                    placeholder="Re-enter new password"
-                  />
-                </div>
+                <PasswordInput
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  leftIcon={
+                    <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
+                  }
+                  toggleClassName={
+                    isDark
+                      ? 'text-[#8B95A7] hover:text-[#F5F7FA]'
+                      : 'text-slate-400 hover:text-slate-700'
+                  }
+                  className={`w-full pl-9 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
+                    isDark 
+                      ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
+                      : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
+                  }`}
+                  placeholder="Re-enter new password"
+                />
               </div>
 
               <button

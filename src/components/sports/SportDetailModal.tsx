@@ -1,7 +1,7 @@
 import React from 'react';
 import { Sport } from '../../lib/types';
 import { useTheme } from '../../context/ThemeContext';
-import { X, Calendar, MapPin, User, Shield, Users, ArrowUpRight } from 'lucide-react';
+import { X, Calendar, MapPin, User, Shield, Users, ArrowUpRight, Trophy } from 'lucide-react';
 
 interface SportDetailModalProps {
   sport: Sport | null;
@@ -84,14 +84,20 @@ export const SportDetailModal: React.FC<SportDetailModalProps> = ({
 
             <div className="p-4 rounded-xl bg-[#121824] border border-[#1E293B] col-span-2 sm:col-span-1">
               <div className="flex items-center gap-2 text-[#8B95A7] text-xs font-mono uppercase">
-                <Calendar className="w-4 h-4 text-[#FFB800]" />
-                Official Trials
+                <Trophy className="w-4 h-4 text-[#FFB800]" />
+                Tournaments Organized
               </div>
-              <div className="text-sm font-semibold text-[#F5F7FA] mt-1">
-                Annual College Trials
+              <div className="text-2xl font-heading font-bold text-[#F5F7FA] mt-1">
+                {sport.tournaments_organized ?? 0}
               </div>
             </div>
           </div>
+
+          {sport.description && (
+            <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-[#CBD5E1]'}`}>
+              {sport.description}
+            </p>
+          )}
 
           {/* Schedule & Practice */}
           <div className="p-5 rounded-xl bg-[#121824] border border-[#1E293B] space-y-2">
@@ -115,7 +121,11 @@ export const SportDetailModal: React.FC<SportDetailModalProps> = ({
                 Head Coach
               </div>
               <div className="text-base font-heading font-bold text-[#F5F7FA] mt-0.5">
-                {sport.coach_name ? `Coach ${sport.coach_name}` : 'Coach to be assigned'}
+                {sport.coach_name
+                  ? sport.coach_name.toLowerCase().startsWith('coach')
+                    ? sport.coach_name
+                    : `Coach ${sport.coach_name}`
+                  : 'Coach to be assigned'}
               </div>
               <div className="text-xs font-mono text-[#8B95A7] mt-0.5">
                 {sport.coach_contact || 'Contact Physical Education Department'}
@@ -138,8 +148,14 @@ export const SportDetailModal: React.FC<SportDetailModalProps> = ({
               Tournament Rules & Eligibility
             </h4>
             <p className="text-sm text-[#8B95A7] leading-relaxed">
-              {sport.rules}
+              {sport.rules || 'Standard collegiate eligibility and tournament rules apply.'}
             </p>
+            {sport.equipment_notes && (
+              <p className="text-xs text-[#CBD5E1] pt-2 border-t border-[#1E293B]">
+                <span className="font-mono uppercase text-[#B8FF3D] mr-1.5">Equipment:</span>
+                {sport.equipment_notes}
+              </p>
+            )}
           </div>
 
         </div>

@@ -1,31 +1,35 @@
-﻿import { supabase } from '../supabase';
+﻿import { supabase, isSupabaseConfigured } from '../supabase';
 import { Tournament, TournamentRound, TournamentTeam, TournamentPlayer } from '../types';
 
 export const tournamentsApi = {
   async getAll(): Promise<Tournament[]> {
+    if (!isSupabaseConfigured) return [];
     const { data, error } = await supabase
       .from('tournaments')
       .select('*, sports(name), venues(name)')
       .order('start_date', { ascending: false });
     if (error) {
-      console.warn('tournamentsApi.getAll:', error.message);
-      return [];
+      throw new Error(`tournamentsApi.getAll: ${error.message}`);
     }
-    return (data || []).map((t: any) => ({
-      ...t,
-      sport_name: t.sports?.name || t.sport_name || '',
-      venue_name: t.venues?.name || t.venue_name || '',
-      current_teams_count: t.current_teams_count || 0
+    return (data || []).map((t: Record<string, unknown>) => ({
+      ...(t as unknown as Tournament),
+      sport_name: (t.sports as { name?: string } | null)?.name || (t.sport_name as string) || '',
+      venue_name: (t.venues as { name?: string } | null)?.name || (t.venue_name as string) || '',
+      current_teams_count: (t.current_teams_count as number) || 0
     }));
   },
 
   async getById(id: string): Promise<Tournament | null> {
+    if (!isSupabaseConfigured) return null;
     const { data, error } = await supabase
       .from('tournaments')
       .select('*, sports(name), venues(name)')
       .eq('id', id)
       .maybeSingle();
-    if (error || !data) return null;
+    if (error) {
+      throw new Error(`tournamentsApi.getById: ${error.message}`);
+    }
+    if (!data) return null;
     return {
       ...data,
       sport_name: data.sports?.name || data.sport_name || '',
@@ -35,12 +39,16 @@ export const tournamentsApi = {
   },
 
   async getBySlug(slug: string): Promise<Tournament | null> {
+    if (!isSupabaseConfigured) return null;
     const { data, error } = await supabase
       .from('tournaments')
       .select('*, sports(name), venues(name)')
       .eq('slug', slug)
       .maybeSingle();
-    if (error || !data) return null;
+    if (error) {
+      throw new Error(`tournamentsApi.getBySlug: ${error.message}`);
+    }
+    if (!data) return null;
     return {
       ...data,
       sport_name: data.sports?.name || data.sport_name || '',
