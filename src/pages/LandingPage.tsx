@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HeroBanner } from '../components/hero/HeroBanner';
 import { NextEventCountdown } from '../components/home/NextEventCountdown';
@@ -7,11 +7,41 @@ import { EditorialSportGrid } from '../components/sports/EditorialSportGrid';
 import { EditorialNewsFeed } from '../components/news/EditorialNewsFeed';
 import { RankingsPreview } from '../components/home/RankingsPreview';
 import { useTheme } from '../context/ThemeContext';
+import { selectionTrialsApi } from '../lib/api/selectionTrials';
+import { SelectionTrial } from '../lib/types';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { theme } = useTheme();
   const isLight = theme === 'light';
+  const [trials, setTrials] = useState<SelectionTrial[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    selectionTrialsApi
+      .getPublicTrials()
+      .then((data) => {
+        if (mounted && Array.isArray(data)) {
+          setTrials(data);
+        }
+      })
+      .catch(() => {
+        // Leave empty if unreachable
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const activeTrials = trials.filter(
+    (t) => t.computed_status === 'registration_open' || t.computed_status === 'upcoming' || t.computed_status === 'in_progress'
+  );
+  const circularRefs = Array.from(
+    new Set(activeTrials.map((t) => t.circular_ref).filter(Boolean))
+  );
+  const trialSportsSummary = Array.from(
+    new Set(activeTrials.map((t) => t.sport_name || t.title).filter(Boolean))
+  ).slice(0, 4);
 
   return (
     <div className="space-y-10 sm:space-y-16 pb-28 md:pb-16">
@@ -24,7 +54,7 @@ export const LandingPage: React.FC = () => {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-16">
-        {/* Official SVEC Selection Trials Circular Banner */}
+        {/* Official SVEC Selection Trials Circular Banner (Live from Supabase) */}
         <div className={`rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${
           isLight
             ? 'bg-gradient-to-r from-emerald-50/90 via-white to-emerald-50/90 border border-emerald-300 shadow-lg shadow-slate-200/50'
@@ -41,7 +71,9 @@ export const LandingPage: React.FC = () => {
                 <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${
                   isLight ? 'bg-emerald-100 text-[#15803D]' : 'bg-[#B8FF3D]/15 text-[#B8FF3D]'
                 }`}>
-                  Official Circulars 117 & 118
+                  {circularRefs.length > 0
+                    ? `Official Circular${circularRefs.length > 1 ? 's' : ''} ${circularRefs.join(' & ')}`
+                    : 'Varsity Selection Trials'}
                 </span>
                 <span className={`text-xs font-mono ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
                   Sri Vasavi Engineering College
@@ -50,10 +82,12 @@ export const LandingPage: React.FC = () => {
               <h3 className={`text-lg font-heading font-bold mt-1 ${
                 isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
               }`}>
-                Varsity Selection Trials Active (Cricket Men, Table Tennis & Volleyball M/W)
+                {activeTrials.length > 0
+                  ? `${activeTrials.length} Active Selection Trial${activeTrials.length > 1 ? 's' : ''} (${trialSportsSummary.join(', ')})`
+                  : 'Varsity Selection Trials & Athletic Registrations'}
               </h3>
               <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-[#8B95A7]'}`}>
-                Official athletic selection trials for B.Tech & MBA varsity squads. Check session schedules and register for your trial pass.
+                Official athletic selection trials for B.Tech &amp; MBA varsity squads. Check session schedules and register for your trial pass.
               </p>
             </div>
           </div>

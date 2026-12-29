@@ -79,9 +79,9 @@ export const NextEventCountdown: React.FC = () => {
           <h3 className={`text-2xl sm:text-3xl font-heading font-black uppercase tracking-tight ${
             isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
           }`}>
-            {targetMatch.team1?.name || 'CS Strikers'}{' '}
+            {targetMatch.team1?.name || 'TBA'}{' '}
             <span className={isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'}>vs</span>{' '}
-            {targetMatch.team2?.name || 'Mechanical Warriors'}
+            {targetMatch.team2?.name || 'TBA'}
           </h3>
 
           <div className={`flex flex-wrap items-center gap-4 text-xs font-mono ${

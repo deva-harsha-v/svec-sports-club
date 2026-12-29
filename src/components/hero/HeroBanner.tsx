@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useSportsClub } from '../../context/SportsClubContext';
 
 interface HeroBannerProps {
   onExploreTournaments: () => void;
@@ -10,7 +11,7 @@ interface HeroBannerProps {
 }
 
 const taglines = [
-  { phrase: 'DEFEND YOUR COLORS.', sport: 'INTER-DEPARTMENT CHAMPIONSHIP', accent: '#B8FF3D', lightAccent: '#15803D', bg: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=1600&auto=format&fit=crop&q=80' },
+  { phrase: 'DEFEND YOUR COLORS.', sport: 'INTER-DEPARTMENT CHAMPIONSHIP', accent: '#B8FF3D', lightAccent: '#15803D', bg: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1600&auto=format&fit=crop&q=80' },
   { phrase: 'OWN THE COURT.', sport: 'VARSITY BASKETBALL SUPER LEAGUE', accent: '#00F0FF', lightAccent: '#0369A1', bg: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=1600&auto=format&fit=crop&q=80' },
   { phrase: 'CHASE THE PODIUM.', sport: 'ANNUAL TRACK & FIELD CLASSIC', accent: '#FFB800', lightAccent: '#B45309', bg: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=1600&auto=format&fit=crop&q=80' },
   { phrase: 'BLEED BLUE & GOLD.', sport: 'CHANCELLOR CRICKET OVAL T20', accent: '#B8FF3D', lightAccent: '#15803D', bg: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=1600&auto=format&fit=crop&q=80' }
@@ -22,8 +23,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   onOpenRegister
 }) => {
   const { theme } = useTheme();
+  const { sports, tournaments, venues, campusCupStandings } = useSportsClub();
   const isLight = theme === 'light';
   const [index, setIndex] = useState(0);
+
+  const activeTournamentsCount = tournaments.filter(t => t.status !== 'cancelled').length;
+  const cupLeader = campusCupStandings[0];
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -164,7 +169,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </button>
         </motion.div>
 
-        {/* High-Impact Stat Strip (Bottom of Hero) */}
+        {/* High-Impact Stat Strip (Bottom of Hero — Live from Club Context) */}
         <motion.div
           initial={{ opacity: 0, y: 25 }}
           animate={{ opacity: 1, y: 0 }}
@@ -177,12 +182,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
             }`}>
-              1,240<span className={isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'}>+</span>
+              {sports.length}
             </div>
             <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
-              Varsity Athletes
+              Official Sports
             </div>
           </div>
 
@@ -190,12 +195,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
             }`}>
-              14
+              {activeTournamentsCount}
             </div>
             <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
-              Active Trophies
+              Active Tournaments
             </div>
           </div>
 
@@ -203,12 +208,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#0F172A]' : 'text-[#F5F7FA]'
             }`}>
-              4
+              {venues.length}
             </div>
             <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
-              Olympic Venues
+              Campus Venues
             </div>
           </div>
 
@@ -216,12 +221,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
             <div className={`text-2xl sm:text-4xl font-heading font-black tracking-tight ${
               isLight ? 'text-[#15803D]' : 'text-[#B8FF3D]'
             }`}>
-              480 <span className={`text-xs font-normal ${isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'}`}>PTS</span>
+              {cupLeader?.points ?? 0} <span className={`text-xs font-normal ${isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'}`}>PTS</span>
             </div>
-            <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 ${
+            <div className={`text-[11px] sm:text-xs uppercase font-mono mt-0.5 truncate ${
               isLight ? 'text-[#64748B]' : 'text-[#8B95A7]'
             }`}>
-              Cup Leader: CS
+              Cup Leader: {cupLeader?.entity_name || 'TBA'}
             </div>
           </div>
         </motion.div>

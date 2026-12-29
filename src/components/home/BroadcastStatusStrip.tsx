@@ -47,12 +47,14 @@ export const BroadcastStatusStrip: React.FC = () => {
               <span>{liveMatches[0].team2?.name || 'TBD'}</span>
             </div>
             <div className="text-xs font-mono text-[#DC2626] dark:text-[#FF3B30] mt-1">
-              Time: {liveMatches[0].result?.extra_info?.timeRemaining || "74'"}
+              {liveMatches[0].result?.extra_info?.timeRemaining
+                ? `Time: ${liveMatches[0].result.extra_info.timeRemaining}`
+                : 'In Progress'}
             </div>
           </div>
         ) : (
           <div className={`text-xs font-mono py-2 ${isLight ? 'text-slate-500' : 'text-[#8B95A7]'}`}>
-            No live match currently in progress. Next match scheduled at 4:00 PM.
+            No live match currently in progress. Check the schedule for upcoming fixtures.
           </div>
         )}
 
