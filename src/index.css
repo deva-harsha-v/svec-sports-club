@@ -81,7 +81,7 @@
 
 html.light, [data-theme="light"] {
   /* Page & Surfaces (Crisp Institutional Varsity Light) */
-  --bg-page: #F8FAFC;              /* slate-50 */
+  --bg-page: #F1F5F9;              /* slate-100 canvas so white cards pop cleanly */
   --bg-surface: #FFFFFF;           /* pure white */
   --bg-surface-elevated: #FFFFFF;  /* elevated card */
   --bg-surface-secondary: #F1F5F9; /* slate-100 */
@@ -261,7 +261,7 @@ html.light, [data-theme="light"] {
 /* ==================================================================== */
 
 html.light body {
-  background-color: #F8FAFC !important;
+  background-color: #F1F5F9 !important;
   color: #0F172A !important;
 }
 
@@ -270,7 +270,7 @@ html.light .bg-\[\#070A0F\],
 html.light .bg-\[\#06090E\],
 html.light .bg-\[\#05070B\],
 html.light .bg-\[\#080D16\] {
-  background-color: #F8FAFC !important;
+  background-color: #F1F5F9 !important;
 }
 
 html.light .bg-\[\#070A0F\]\/90,

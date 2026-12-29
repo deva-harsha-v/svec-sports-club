@@ -74,7 +74,7 @@ const PublicLayout: React.FC = () => {
 
   return (
     <div className={`min-h-screen flex flex-col transition-colors duration-200 ${
-      isLight ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#070A0F] text-[#F5F7FA]'
+      isLight ? 'bg-[#F1F5F9] text-[#0F172A]' : 'bg-[#070A0F] text-[#F5F7FA]'
     }`}>
       <ScrollToTop />
 
