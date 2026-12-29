@@ -189,7 +189,7 @@ export const EditorialSportGrid: React.FC<EditorialSportGridProps> = ({
             >
               {/* Background Cover Image with Hover Zoom */}
               <img
-                src={sport.cover_image || 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=1200&auto=format&fit=crop&q=80'}
+                src={sport.cover_image || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1200&auto=format&fit=crop&q=80'}
                 alt={sport.name}
                 className="absolute inset-0 w-full h-full object-cover object-center filter contrast-125 group-hover:scale-110 transition-transform duration-700 ease-out"
               />
