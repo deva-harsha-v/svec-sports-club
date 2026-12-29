@@ -116,7 +116,6 @@
   align-items: center;
   justify-content: space-between;
   z-index: 20;
-  backdrop-filter: blur(8px);
 }
 
 .mercury-top-brand {
@@ -236,17 +235,28 @@
   align-items: center;
 }
 
-.mercury-form-group input {
+.mercury-wrapper .mercury-form-group input {
   width: 100%;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--mercury-line);
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--mercury-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   color: var(--mercury-accent);
   padding: 12px 36px 12px 0;
   font-size: 15px;
   outline: none;
   transition: border-color 0.35s;
   font-family: inherit;
+}
+
+.mercury-wrapper .mercury-form-group input:-webkit-autofill,
+.mercury-wrapper .mercury-form-group input:-webkit-autofill:hover,
+.mercury-wrapper .mercury-form-group input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--mercury-accent);
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 .mercury-form-group input::placeholder {
