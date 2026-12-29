@@ -48,8 +48,11 @@ export const EditorialNewsFeed: React.FC = () => {
           {/* Cover Media */}
           <div data-media-card="true" className="lg:col-span-7 relative h-64 lg:h-full overflow-hidden">
             <img
-              src={featured.cover_image}
+              src={featured.cover_image || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1200&auto=format&fit=crop&q=80'}
               alt={featured.title}
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1200&auto=format&fit=crop&q=80';
+              }}
               className="w-full h-full object-cover filter contrast-125 group-hover:scale-105 transition-transform duration-700"
             />
             <div className={`absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r ${
@@ -110,6 +113,9 @@ export const EditorialNewsFeed: React.FC = () => {
                 <img
                   src={item.cover_image}
                   alt={item.title}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=1200&auto=format&fit=crop&q=80';
+                  }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <span className={`absolute top-3 left-3 px-2.5 py-1 rounded backdrop-blur-md text-[10px] font-mono font-bold uppercase ${

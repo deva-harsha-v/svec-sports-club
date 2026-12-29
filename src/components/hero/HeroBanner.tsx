@@ -13,8 +13,8 @@ interface HeroBannerProps {
 const taglines = [
   { phrase: 'DEFEND YOUR COLORS.', sport: 'INTER-DEPARTMENT CHAMPIONSHIP', accent: '#B8FF3D', lightAccent: '#15803D', bg: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=1600&auto=format&fit=crop&q=80' },
   { phrase: 'OWN THE COURT.', sport: 'VARSITY BASKETBALL SUPER LEAGUE', accent: '#00F0FF', lightAccent: '#0369A1', bg: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=1600&auto=format&fit=crop&q=80' },
-  { phrase: 'CHASE THE PODIUM.', sport: 'ANNUAL TRACK & FIELD CLASSIC', accent: '#FFB800', lightAccent: '#B45309', bg: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=1600&auto=format&fit=crop&q=80' },
-  { phrase: 'BLEED BLUE & GOLD.', sport: 'CHANCELLOR CRICKET OVAL T20', accent: '#B8FF3D', lightAccent: '#15803D', bg: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=1600&auto=format&fit=crop&q=80' }
+  { phrase: 'CHASE THE PODIUM.', sport: 'ANNUAL TRACK & FIELD CLASSIC', accent: '#FFB800', lightAccent: '#15803D', bg: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=1600&auto=format&fit=crop&q=80' },
+  { phrase: 'BLEED BLUE & GOLD.', sport: 'CHANCELLOR CRICKET OVAL T20', accent: '#B8FF3D', lightAccent: '#0369A1', bg: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=1600&auto=format&fit=crop&q=80' }
 ];
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({
@@ -41,7 +41,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
   return (
     <div className={`relative min-h-[100svh] sm:min-h-[88vh] lg:min-h-[92vh] flex items-center justify-center overflow-hidden transition-colors duration-200 ${
-      isLight ? 'bg-[#F8FAFC] border-b border-[#E2E8F0]' : 'bg-[#070A0F] border-b border-[#1E293B]'
+      isLight ? 'bg-white border-b border-[#E2E8F0]' : 'bg-[#070A0F] border-b border-[#1E293B]'
     }`}>
       
       {/* Background sports imagery with controlled theme opacity */}
@@ -49,7 +49,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         <motion.div
           key={current.bg}
           initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: isLight ? 0.55 : 0.65, scale: 1 }}
+          animate={{ opacity: isLight ? 0.72 : 0.65, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 1.2, ease: 'easeOut' }}
           className="absolute inset-0 bg-cover bg-center contrast-110 saturate-110 pointer-events-none"
@@ -60,8 +60,8 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
       {/* Broadcast Gradients tailored per theme for guaranteed legibility */}
       {isLight ? (
         <>
-          <div className="absolute inset-0 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/35 to-transparent pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#F8FAFC]/90 via-[#F8FAFC]/55 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#F8FAFC] via-transparent to-white/40 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-white/20 pointer-events-none" />
         </>
       ) : (
         <>

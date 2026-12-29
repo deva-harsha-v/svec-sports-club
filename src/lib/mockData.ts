@@ -1017,7 +1017,7 @@ export const mockUpdates: UpdateItem[] = [
     summary: 'With deep playoff runs across Football and Badminton, CS climbs to 480 points at the top of the leaderboard.',
     content: 'The race for the prestigious Chancellor’s Trophy has reached peak excitement. CS currently leads with 480 points, closely trailed by defending champions Mechanical Engineering at 440 points. Electrical is firmly within striking distance at 390 points with basketball trials kicking off next week.',
     category: 'Campus Cup',
-    cover_image: 'https://images.unsplash.com/photo-1517649763962-0c623266ddc0?w=800&auto=format&fit=crop&q=80',
+    cover_image: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=1200&auto=format&fit=crop&q=80',
     featured: false,
     author_name: 'Sports Director Office',
     created_at: '2026-10-01T12:00:00Z'

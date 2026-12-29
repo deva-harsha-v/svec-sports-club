@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { AuthProvider } from './context/AuthContext';
 import { SportsClubProvider } from './context/SportsClubContext';
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { Navbar } from './components/common/Navbar';
 import { MobileNav } from './components/common/MobileNav';
 import { Footer } from './components/common/Footer';
@@ -68,10 +68,14 @@ const ScrollToTop: React.FC = () => {
 const PublicLayout: React.FC = () => {
   const [activeMatchModalId, setActiveMatchModalId] = useState<string | null>(null);
   const { pathname } = useLocation();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const isHome = pathname === '/';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#070A0F] text-[#F5F7FA]">
+    <div className={`min-h-screen flex flex-col transition-colors duration-200 ${
+      isLight ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#070A0F] text-[#F5F7FA]'
+    }`}>
       <ScrollToTop />
 
       {/* Main Floating Rounded Header */}
