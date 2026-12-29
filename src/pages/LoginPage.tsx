@@ -1,36 +1,50 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  ShieldCheck, 
-  User, 
-  ArrowLeft, 
-  Lock, 
-  Mail, 
+import {
+  ShieldCheck,
+  User,
+  Lock,
   AlertCircle,
   CheckCircle2,
-  Info
+  Eye,
+  EyeOff,
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { ThemeToggle } from '../components/common/ThemeToggle';
-import { PasswordInput } from '../components/ui/PasswordInput';
+import '../styles/mercury-login.css';
+
+const BLOBS_DATA = [
+  { size: 280, left: 14, top: 16, delay: -4, duration: 22 },
+  { size: 340, left: 62, top: 36, delay: -8, duration: 18 },
+  { size: 230, left: 26, top: 58, delay: -12, duration: 25 },
+  { size: 270, left: 74, top: 10, delay: -16, duration: 20 },
+  { size: 200, left: 42, top: 74, delay: -5, duration: 19 },
+  { size: 250, left: 6, top: 68, delay: -10, duration: 24 },
+];
 
 export const LoginPage: React.FC = () => {
   const { theme } = useTheme();
-  const isDark = theme === 'dark';
+  const isLight = theme === 'light';
   const { signIn, signInWithGoogle, updateUserAccount, currentUser, role } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<'login' | 'change_password' | 'password_updated'>('login');
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolvedRole, setResolvedRole] = useState<'admin' | 'member'>('member');
 
-  // Check URL query parameters for OAuth error redirects
+  const blobRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const err = params.get('error');
@@ -39,7 +53,6 @@ export const LoginPage: React.FC = () => {
     }
   }, []);
 
-  // Automatically navigate into the portal once OAuth or session restoration resolves
   useEffect(() => {
     if (step === 'login' && currentUser && role !== 'public') {
       const target = role === 'admin' || role === 'coach' ? '/admin' : '/profile';
@@ -47,7 +60,26 @@ export const LoginPage: React.FC = () => {
     }
   }, [currentUser, role, step, navigate]);
 
-  // Handle standard credentials login (Student ID / Username / Email + Password)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const x = (e.clientX / window.innerWidth - 0.5) * 2;
+      const y = (e.clientY / window.innerHeight - 0.5) * 2;
+      blobRefs.current.forEach((blob, index) => {
+        if (blob) {
+          const speed = (index + 1) * 12;
+          blob.style.marginLeft = `${x * speed}px`;
+          blob.style.marginTop = `${y * speed}px`;
+        }
+      });
+    };
+
+    document.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => document.removeEventListener('mousemove', handleMouseMove);
+  }, []);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!usernameOrEmail || !password) {
@@ -69,43 +101,39 @@ export const LoginPage: React.FC = () => {
           return;
         }
 
-        if (destRole === 'admin') {
-          navigate('/admin');
-        } else {
-          navigate('/profile');
-        }
+        navigate(destRole === 'admin' ? '/admin' : '/profile');
       } else {
-        setErrorMessage(result.message || 'Invalid credentials. Please verify your Student ID, username, or official email.');
+        setErrorMessage(result.message || 'Invalid credentials. Please verify your Roll Number / Email and password.');
       }
     } catch (err: any) {
-      console.warn('Login attempt error:', err);
-      setErrorMessage(err.message || 'Authentication service error. Please try again.');
+      setErrorMessage(err.message || 'An unexpected error occurred during login.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle Google OAuth login
-  const handleGoogleSignIn = async (testGoogleEmail?: string) => {
+  const handleGoogleSignIn = async () => {
     setLoading(true);
     setErrorMessage(null);
 
     try {
-      const result = await signInWithGoogle(testGoogleEmail);
+      const result = await signInWithGoogle();
       if (result.success) {
-        navigate('/profile');
+        if (result.role === 'admin') {
+          navigate('/admin');
+        } else if (result.role === 'member') {
+          navigate('/profile');
+        }
       } else {
-        setErrorMessage(result.message || 'This Google account is not linked to an authorized Sri Vasavi Sports Club student account.');
+        setErrorMessage(result.message || 'Google account not authorized for student portal.');
       }
     } catch (err: any) {
-      console.warn('Google login error:', err);
-      setErrorMessage(err.message || 'Google authentication service error. Please try again.');
+      setErrorMessage(err.message || 'Google sign-in verification failed.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle first-login mandatory password change
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword.length < 6) {
@@ -113,7 +141,7 @@ export const LoginPage: React.FC = () => {
       return;
     }
     if (newPassword !== confirmPassword) {
-      setErrorMessage('Passwords do not match. Please re-enter.');
+      setErrorMessage('Passwords do not match.');
       return;
     }
 
@@ -124,11 +152,7 @@ export const LoginPage: React.FC = () => {
       await updateUserAccount({ password: newPassword });
       setStep('password_updated');
       setTimeout(() => {
-        if (resolvedRole === 'admin') {
-          navigate('/admin');
-        } else {
-          navigate('/profile');
-        }
+        navigate(resolvedRole === 'admin' ? '/admin' : '/profile');
       }, 1500);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to update password. Please try again.');
@@ -137,7 +161,6 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  // Quick helper for local testing convenience (fills credentials only, does NOT override role)
   const handleFillDemo = (type: 'admin' | 'student_email' | 'student_id') => {
     setErrorMessage(null);
     if (type === 'admin') {
@@ -153,341 +176,288 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className={`min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden transition-colors ${
-      isDark ? 'bg-[#070A0F] text-[#F5F7FA]' : 'bg-[#F8FAFC] text-[#0F172A]'
-    }`}>
-      
-      {/* Background Subtle Ambience */}
-      <div className={`absolute inset-0 transition-opacity ${
-        isDark 
-          ? 'bg-gradient-to-br from-[#0B0F17] via-[#070A0F] to-[#0A101D] opacity-90' 
-          : 'bg-gradient-to-br from-slate-100 via-[#F8FAFC] to-emerald-50/50 opacity-90'
-      }`} />
-      <div className={`absolute -top-40 -right-40 w-96 h-96 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-[#B8FF3D]/5' : 'bg-emerald-500/10'
-      }`} />
-      <div className={`absolute -bottom-40 -left-40 w-96 h-96 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-[#00F0FF]/5' : 'bg-sky-500/10'
-      }`} />
+    <div className="mercury-wrapper" data-theme={isLight ? 'light' : 'dark'}>
+      {/* SVG Gooey Filter */}
+      <svg className="svg-filter-hidden" aria-hidden="true">
+        <defs>
+          <filter id="gooey">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="blur" />
+            <feColorMatrix
+              in="blur"
+              mode="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9"
+              result="goo"
+            />
+            <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+          </filter>
+        </defs>
+      </svg>
 
-      {/* Return to Public Site & Theme Toggle */}
-      <div className="relative z-10 max-w-md w-full mx-auto mb-4 flex items-center justify-between">
-        <Link 
-          to="/" 
-          className={`inline-flex items-center gap-2 text-xs font-medium transition-colors ${
-            isDark ? 'text-[#8B95A7] hover:text-[#B8FF3D]' : 'text-slate-600 hover:text-emerald-700'
-          }`}
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Return to Public Portal</span>
-        </Link>
-        <ThemeToggle />
+      <div className="mercury-grid-bg" aria-hidden="true" />
+
+      <div className="mercury-stage" aria-hidden="true">
+        {BLOBS_DATA.map((blob, index) => (
+          <div
+            key={index}
+            ref={(el) => {
+              blobRefs.current[index] = el;
+            }}
+            className="mercury-blob"
+            style={{
+              width: `${blob.size}px`,
+              height: `${blob.size}px`,
+              left: `${blob.left}%`,
+              top: `${blob.top}%`,
+              animationDelay: `${blob.delay}s`,
+              animationDuration: `${blob.duration}s`,
+            }}
+          />
+        ))}
       </div>
 
-      {/* Login Card */}
-      <div className={`relative z-10 max-w-md w-full mx-auto rounded-2xl p-6 sm:p-8 transition-colors ${
-        isDark 
-          ? 'bg-[#0B101D] border border-[#1E293B] shadow-2xl' 
-          : 'bg-white border border-slate-200 shadow-xl shadow-slate-200/60'
-      }`}>
-        
-        {/* Header with SVEC Crest */}
-        <div className={`text-center space-y-2 pb-6 border-b ${isDark ? 'border-[#1E293B]' : 'border-slate-100'}`}>
-          <div className="inline-flex items-center justify-center">
-            <img 
-              src="/svec-logo.png" 
-              alt="Sri Vasavi Sports Club Logo" 
-              className="w-14 h-14 object-contain"
-            />
+      {/* Top Navigation Bar */}
+      <header className="mercury-top-bar">
+        <Link to="/" className="mercury-top-brand">
+          <img src="/svec-logo.png" alt="Sri Vasavi Sports Club" className="w-9 h-9 object-contain" />
+          <div className="mercury-brand-divider" aria-hidden="true" />
+          <div className="mercury-institution-text">
+            <span className="mercury-institution-title">Sri Vasavi Engineering College</span>
+            <span className="mercury-institution-sub">Autonomous · Tadepalligudem</span>
           </div>
-          <h1 className={`text-xl font-heading font-black tracking-tight ${isDark ? 'text-[#F5F7FA]' : 'text-[#0F172A]'}`}>
-            SRI VASAVI SPORTS CLUB
-          </h1>
-          <p className={`text-xs ${isDark ? 'text-[#8B95A7]' : 'text-slate-600'}`}>
-            Sri Vasavi Engineering College • Athletic Operations & Athlete Portal
-          </p>
-        </div>
+        </Link>
 
-        {/* STEP 1: AUTHENTICATION FORM */}
+        <ThemeToggle />
+      </header>
+
+      {/* Main Mercury Auth Container */}
+      <main className="mercury-auth-container">
         {step === 'login' && (
-          <div className="pt-6 space-y-4">
+          <>
+            <header className="mercury-header">
+              <span className="mercury-brand-id">
+                <span className="mercury-brand-dot" aria-hidden="true" />
+                SVEC SPORTS CLUB · ATHLETICS
+              </span>
+              <h1>
+                PORTAL<br />ACCESS
+              </h1>
+              <p className="mercury-header-sub">
+                Sign in with your Student Roll Number, institutional email, or authorized Google account.
+              </p>
+            </header>
+
             {errorMessage && (
-              <div className="p-3 rounded-xl bg-[#FF3B30]/15 border border-[#FF3B30]/40 text-[#FF6B6B] text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#FF3B30]" />
+              <div className="mercury-error" role="alert" aria-live="polite">
+                <AlertCircle size={15} className="shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            {/* Option 1: Standard Username / Student ID / Email + Password */}
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
-                  Student ID / Username / Official Email
-                </label>
-                <div className="relative">
-                  <Mail className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
+            <form onSubmit={handleLogin} autoComplete="off" className="mercury-form">
+              <div className="mercury-form-group">
+                <label htmlFor="svec-login-id">Student ID / Email</label>
+                <div className="mercury-input-row">
                   <input
+                    id="svec-login-id"
                     type="text"
                     value={usernameOrEmail}
                     onChange={(e) => setUsernameOrEmail(e.target.value)}
-                    required
-                    className={`w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-colors font-mono focus:outline-none ${
-                      isDark 
-                        ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                        : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                    }`}
                     placeholder="e.g. 24A81A0501 or name@svec.ac.in"
+                    required
                   />
+                  <div className="mercury-input-glow" />
                 </div>
               </div>
 
-              <div>
-                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
-                  Password
-                </label>
-                <PasswordInput
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  leftIcon={
-                    <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                  }
-                  toggleClassName={
-                    isDark
-                      ? 'text-[#8B95A7] hover:text-[#F5F7FA]'
-                      : 'text-slate-400 hover:text-slate-700'
-                  }
-                  className={`w-full pl-9 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
-                    isDark 
-                      ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                      : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                  }`}
-                  placeholder="••••••••"
-                />
+              <div className="mercury-form-group">
+                <label htmlFor="svec-login-password">Password</label>
+                <div className="mercury-input-row">
+                  <input
+                    id="svec-login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="mercury-eye-btn"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                  <div className="mercury-input-glow" />
+                </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className={`w-full py-2.5 px-4 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 ${
-                  isDark
-                    ? 'bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] shadow-lg hover:shadow-[#B8FF3D]/20'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md hover:shadow-emerald-600/20'
-                }`}
-              >
-                {loading ? 'Authenticating...' : 'Sign In with Password'}
-              </button>
+              <div className="mercury-submit-wrap">
+                <div className="mercury-drop" />
+                <button type="submit" disabled={loading} className="mercury-btn-base" aria-busy={loading}>
+                  {loading ? (
+                    <>
+                      <span
+                        style={{
+                          width: '14px',
+                          height: '14px',
+                          border: '2px solid currentColor',
+                          borderTopColor: 'transparent',
+                          borderRadius: '50%',
+                          animation: 'mercury-spin 0.6s linear infinite',
+                        }}
+                      />
+                      <span>Authenticating...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sign In</span>
+                      <ArrowRight size={15} strokeWidth={2.4} />
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
 
-            {/* Clean Divider */}
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className={`w-full border-t ${isDark ? 'border-[#1E293B]' : 'border-slate-200'}`} />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className={`px-2 font-mono uppercase text-[10px] ${
-                  isDark ? 'bg-[#0B101D] text-[#8B95A7]' : 'bg-white text-slate-500'
-                }`}>
-                  Or continue with
-                </span>
-              </div>
-            </div>
+            <div className="mercury-divider">or continue with</div>
 
-            {/* Option 2: Continue with Google */}
             <button
               type="button"
-              onClick={() => handleGoogleSignIn()}
+              onClick={handleGoogleSignIn}
               disabled={loading}
-              className={`w-full py-2.5 px-4 rounded-xl text-xs font-heading font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-sm disabled:opacity-50 ${
-                isDark 
-                  ? 'bg-[#080D16] hover:bg-[#121824] border border-[#1E293B] hover:border-[#CBD5E1]/40 text-[#F5F7FA]' 
-                  : 'bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-800'
-              }`}
+              className="mercury-google-btn"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
               </svg>
               <span>Continue with Google</span>
             </button>
 
-            {/* Development / Testing Quick Credentials Helper */}
-            <div className={`mt-5 pt-4 border-t space-y-2 ${isDark ? 'border-[#1E293B]' : 'border-slate-100'}`}>
-              <div className={`text-[10px] font-mono uppercase text-center tracking-wider ${
-                isDark ? 'text-[#64748B]' : 'text-slate-500 font-semibold'
-              }`}>
-                Testing Quick Credentials (Multi-Tab Isolated)
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
-                <button
-                  type="button"
-                  onClick={() => handleFillDemo('admin')}
-                  className={`px-2 py-1.5 rounded-lg border transition-colors flex items-center justify-center gap-1 cursor-pointer truncate ${
-                    isDark 
-                      ? 'bg-[#070A0F] hover:bg-[#121824] border-[#1E293B] text-[#00F0FF] hover:border-[#00F0FF]/40' 
-                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-sky-700 hover:border-sky-300'
-                  }`}
-                >
-                  <ShieldCheck className="w-3 h-3 shrink-0" />
+            <div className="mercury-quick-demo">
+              <div className="mercury-quick-title">Testing Quick Credentials</div>
+              <div className="mercury-quick-grid">
+                <button type="button" onClick={() => handleFillDemo('admin')} className="mercury-quick-btn">
+                  <ShieldCheck size={12} />
                   <span>Admin</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleFillDemo('student_id')}
-                  className={`px-2 py-1.5 rounded-lg border transition-colors flex items-center justify-center gap-1 cursor-pointer truncate ${
-                    isDark 
-                      ? 'bg-[#070A0F] hover:bg-[#121824] border-[#1E293B] text-[#B8FF3D] hover:border-[#B8FF3D]/40' 
-                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-emerald-700 hover:border-emerald-300'
-                  }`}
-                >
-                  <User className="w-3 h-3 shrink-0" />
+                <button type="button" onClick={() => handleFillDemo('student_id')} className="mercury-quick-btn">
+                  <User size={12} />
                   <span>Roll No ID</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleFillDemo('student_email')}
-                  className={`px-2 py-1.5 rounded-lg border transition-colors flex items-center justify-center gap-1 cursor-pointer truncate ${
-                    isDark 
-                      ? 'bg-[#070A0F] hover:bg-[#121824] border-[#1E293B] text-[#B8FF3D] hover:border-[#B8FF3D]/40' 
-                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-emerald-700 hover:border-emerald-300'
-                  }`}
-                >
-                  <User className="w-3 h-3 shrink-0" />
+                <button type="button" onClick={() => handleFillDemo('student_email')} className="mercury-quick-btn">
+                  <User size={12} />
                   <span>Student Email</span>
                 </button>
               </div>
             </div>
 
-            {/* Institutional notice */}
-            <div className={`mt-5 pt-4 border-t space-y-2 ${isDark ? 'border-[#1E293B]' : 'border-slate-100'}`}>
-              <div className={`flex items-start gap-2 text-[11px] leading-relaxed ${
-                isDark ? 'text-[#8B95A7]' : 'text-slate-600'
-              }`}>
-                <Info className={`w-4 h-4 shrink-0 mt-0.5 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                <span>
-                  Student accounts are officially provisioned by the Physical Education Department. Google login is authorized only for accounts explicitly registered with an approved Google Email ID.
-                </span>
-              </div>
-            </div>
-          </div>
+            <footer className="mercury-footer-nav">
+              <Link to="/" className="inline-flex items-center gap-1.5">
+                <ArrowLeft size={12} />
+                <span>BACK TO PUBLIC PORTAL</span>
+              </Link>
+              <Link to="/privacy">PRIVACY POLICY</Link>
+            </footer>
+          </>
         )}
 
-        {/* STEP 2: FIRST-TIME MANDATORY PASSWORD CHANGE */}
         {step === 'change_password' && (
-          <div className="pt-6 space-y-4">
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
-              <Info className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
-              <div>
-                <span className="font-bold block">First-Time Login Notice</span>
-                Your account was provisioned with an initial password. Please choose a new private password before entering the portal.
-              </div>
-            </div>
+          <>
+            <header className="mercury-header">
+              <span className="mercury-brand-id">
+                <Lock size={12} />
+                FIRST LOGIN SECURITY
+              </span>
+              <h1>
+                UPDATE<br />PASSWORD
+              </h1>
+              <p className="mercury-header-sub">
+                For security, please set a new personal password before accessing your athletic portal.
+              </p>
+            </header>
 
             {errorMessage && (
-              <div className="p-3 rounded-xl bg-[#FF3B30]/15 border border-[#FF3B30]/40 text-[#FF6B6B] text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#FF3B30]" />
+              <div className="mercury-error" role="alert" aria-live="polite">
+                <AlertCircle size={15} className="shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            <form onSubmit={handleChangePassword} className="space-y-4">
-              <div>
-                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
-                  New Password (minimum 6 characters)
-                </label>
-                <PasswordInput
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  leftIcon={
-                    <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                  }
-                  toggleClassName={
-                    isDark
-                      ? 'text-[#8B95A7] hover:text-[#F5F7FA]'
-                      : 'text-slate-400 hover:text-slate-700'
-                  }
-                  className={`w-full pl-9 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
-                    isDark 
-                      ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                      : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                  }`}
-                  placeholder="Enter new password"
-                />
+            <form onSubmit={handleChangePassword} className="mercury-form">
+              <div className="mercury-form-group">
+                <label htmlFor="svec-new-password">New Password (min 6 chars)</label>
+                <div className="mercury-input-row">
+                  <input
+                    id="svec-new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((prev) => !prev)}
+                    className="mercury-eye-btn"
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                  <div className="mercury-input-glow" />
+                </div>
               </div>
 
-              <div>
-                <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-[#CBD5E1]' : 'text-slate-700'}`}>
-                  Confirm New Password
-                </label>
-                <PasswordInput
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  leftIcon={
-                    <Lock className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-[#8B95A7]' : 'text-slate-400'}`} />
-                  }
-                  toggleClassName={
-                    isDark
-                      ? 'text-[#8B95A7] hover:text-[#F5F7FA]'
-                      : 'text-slate-400 hover:text-slate-700'
-                  }
-                  className={`w-full pl-9 py-2 rounded-xl text-xs transition-colors focus:outline-none ${
-                    isDark 
-                      ? 'bg-[#070A0F] border border-[#1E293B] text-[#F5F7FA] focus:border-[#B8FF3D]' 
-                      : 'bg-slate-50 border border-slate-300 text-slate-900 focus:border-emerald-600 focus:bg-white'
-                  }`}
-                  placeholder="Re-enter new password"
-                />
+              <div className="mercury-form-group">
+                <label htmlFor="svec-confirm-password">Confirm New Password</label>
+                <div className="mercury-input-row">
+                  <input
+                    id="svec-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    className="mercury-eye-btn"
+                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                  <div className="mercury-input-glow" />
+                </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className={`w-full py-2.5 px-4 rounded-xl font-heading font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg disabled:opacity-50 ${
-                  isDark
-                    ? 'bg-[#B8FF3D] hover:bg-[#a6ed28] text-[#070A0F] hover:shadow-[#B8FF3D]/20'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-emerald-600/20'
-                }`}
-              >
-                {loading ? 'Updating Password...' : 'Save New Password & Enter Portal'}
-              </button>
+              <div className="mercury-submit-wrap">
+                <div className="mercury-drop" />
+                <button type="submit" disabled={loading} className="mercury-btn-base" aria-busy={loading}>
+                  <span>{loading ? 'Updating...' : 'Save Password & Enter'}</span>
+                  <ArrowRight size={15} strokeWidth={2.4} />
+                </button>
+              </div>
             </form>
-          </div>
+          </>
         )}
 
-        {/* STEP 3: PASSWORD UPDATED CONFIRMATION */}
         {step === 'password_updated' && (
-          <div className="pt-8 pb-4 text-center space-y-4">
-            <div className={`w-12 h-12 rounded-full mx-auto flex items-center justify-center border ${
-              isDark 
-                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' 
-                : 'bg-emerald-50 text-emerald-600 border-emerald-200'
-            }`}>
-              <CheckCircle2 className="w-6 h-6" />
+          <div className="text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
-            <div>
-              <h2 className={`text-base font-heading font-black ${isDark ? 'text-[#F5F7FA]' : 'text-slate-900'}`}>
-                Password Successfully Updated
-              </h2>
-              <p className={`text-xs mt-1 ${isDark ? 'text-[#8B95A7]' : 'text-slate-600'}`}>
-                Redirecting you to the {resolvedRole === 'admin' ? 'Operations Console' : 'Student Athlete Portal'}...
-              </p>
-            </div>
+            <h2 className="text-2xl font-heading font-black uppercase tracking-tight">
+              Password Updated
+            </h2>
+            <p className="text-sm opacity-75">
+              Redirecting to your portal...
+            </p>
           </div>
         )}
-
-      </div>
-
-      {/* Minimal institutional footer */}
-      <div className={`relative z-10 text-center mt-6 text-[11px] ${isDark ? 'text-[#8B95A7]' : 'text-slate-500'}`}>
-        Sri Vasavi Sports Club • Sri Vasavi Engineering College (Autonomous), Tadepalligudem
-      </div>
-
+      </main>
     </div>
   );
 };
